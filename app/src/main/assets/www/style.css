@@ -552,3 +552,22 @@ input[type="checkbox"]:checked::after { transform: translateX(-20px); background
 .dsp-inert .dsp-controls { opacity: 0.45; pointer-events: none; }
 .np-body > * { min-width: 0; }
 .np-side-panel { min-width: 0; }
+
+/* --- منتقي اللون المخصص: دائرة أنيقة بدل مربع النظام الأبيض --- */
+.accent-pick {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 2px solid var(--border);
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+.accent-pick::-webkit-color-swatch-wrapper { padding: 0; }
+.accent-pick::-webkit-color-swatch { border: none; border-radius: 50%; }
+
+/* --- حقول خادم Subsonic: ارتفاع ثابت داخل صف عمودي --- */
+#sub-url { height: 44px; flex: 0 0 auto; }
+#sub-user, #sub-tok { height: 44px; flex: 1 1 0; min-width: 0; width: auto; }

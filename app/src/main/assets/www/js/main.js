@@ -1,6 +1,6 @@
 import { store } from "./store.js";
 import { WaveDspEngine, ISO_BANDS, EQ_PRESETS } from "./dsp.js";
-import { AUTOEQ_PROFILES, searchPodcasts, parsePlaylistCsv, checkLatestRelease, fetchSponsorSegments } from "./addons.js";
+import { AUTOEQ_PROFILES, searchPodcasts, parsePlaylistCsv, checkLatestRelease, fetchSponsorSegments, testSubsonicServer } from "./addons.js";
 import {
   nativeAvailable, searchYouTube, resolveStream, downloadTrack as nativeDownload,
   makeRingtone, capabilities, appVersion, lastCrash, copyText, openUrl, setAtHome,
@@ -55,6 +55,9 @@ const fmtTime = (sec) => {
 
 function toast(msg) {
   const root = document.getElementById("toast-root");
+  if (!root) return;
+  // رسالة واحدة في كل مرة: الرسائل المتراكمة كانت تغطي الصفحة
+  root.querySelectorAll(".toast").forEach((t) => t.remove());
   const el = document.createElement("div");
   el.className = "toast";
   el.textContent = msg;
@@ -121,6 +124,35 @@ function syncPlayerUi() {
   document.getElementById("np-repeat").classList.toggle("active", repeat !== "off");
   document.getElementById("np-repeat").innerHTML = ico("repeat") + (repeat === "one" ? "1" : "");
   refreshDspLock();
+}
+
+function isExplicitTrack(tr) {
+  return /explicit|صريح|\(\s*e\s*\)/i.test(`${tr.title || ""} ${tr.album || ""}`);
+}
+
+function hideExplicitOn() {
+  return db.kv.hideExplicit === "true";
+}
+
+function lbPlayingNow(tr) {
+  const token = (db.kv.listenbrainz || "").trim();
+  if (!token || !tr) return;
+  const payload = {
+    listen_type: "playing_now",
+    payload: [{
+      track_metadata: {
+        artist_name: tr.artist || "غير معروف",
+        track_name: tr.title || "مقطع",
+        release_name: tr.album || "",
+        additional_info: { submission_client: "WaveTune", media_player: "WaveTune Android" },
+      },
+    }],
+  };
+  fetch("https://api.listenbrainz.org/1/submit-listens", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Token ${token}` },
+    body: JSON.stringify(payload),
+  }).catch(() => {});
 }
 
 function videoIdFromUrl(url = "") {
@@ -266,6 +298,7 @@ async function playTrack(trackOrId, addToHistory = true) {
   }
   setupSponsorSkip(tr);
   updateHomeFlag();
+  if (started) lbPlayingNow(tr);
 
   if (addToHistory) {
     db.history.unshift({ id: tr.id, title: tr.title, artist: tr.artist, source: tr.source, ts: Date.now() });
@@ -723,8 +756,41 @@ function renderAddonsView(root) {
     </div>
     <div id="csv-result"></div>
 
+    <div class="section-title">خادم Subsonic / Navidrome / Airsonic</div>
+    <p class="sub" style="margin:0 0 10px">يُختبر الاتصال فعليًا عبر /rest/ping.view. تصفح مكتبة السيرفر وتشغيلها غير مبنيين بعد في هذا الإصدار؛ هذا القسم يحفظ بيانات الخادم ويؤكد أنها تعمل.</p>
+    <div class="setting-row" style="flex-direction:column;align-items:stretch;gap:8px">
+      <input id="sub-url" class="input-box" style="margin:0" placeholder="https://music.example.com" value="${esc(db.kv.subsonicUrl || "")}" />
+      <div style="display:flex;gap:8px">
+        <input id="sub-user" class="input-box" style="margin:0" placeholder="اسم المستخدم" value="${esc(db.kv.subsonicUser || "")}" />
+        <input id="sub-tok" class="input-box" style="margin:0" placeholder="رمز/كلمة المرور" value="${esc(db.kv.subsonicToken || "")}" />
+      </div>
+      <button id="sub-test" class="btn-primary">اختبار الاتصال</button>
+    </div>
+    <div id="sub-result"></div>
+
+    <div class="section-title">مصادر الإضافات</div>
+    <p class="sub" style="margin:0 0 10px">روابط إضافات متوافقة (AerTune وشبيهاتها) كانت تُحفظ هنا في النسخة الأصلية. الرابط يُحفظ ويظهر في القائمة، لكن لا يوجد محرك يقرأه في هذا الإصدار، فالمصادر الإضافية لا تتفعّل بعد.</p>
+    <div class="setting-row" style="flex-direction:column;align-items:stretch;gap:8px">
+      <input id="addon-url" class="input-box" style="margin:0" placeholder="https://…/manifest.json" />
+      <button id="addon-add" class="btn-primary full-btn">إضافة رابط</button>
+    </div>
+    <div id="addon-list">${(db.kv.addonUrls || []).length ? (db.kv.addonUrls || []).map((u, i) => `<div class="setting-row"><span style="overflow:hidden;text-overflow:ellipsis">${esc(u)}</span><button class="btn-danger" data-adel="${i}">حذف</button></div>`).join("") : `<p class="sub">لا روابط محفوظة.</p>`}</div>
+
+    <div class="section-title">التمرير إلى ListenBrainz</div>
+    <p class="sub" style="margin:0 0 10px">ضع رمز المستخدم من listenbrainz.org/profile. عند التشغيل يُرسل التطبيق «يُشغّل الآن» فعليًا إلى ListenBrainz.</p>
+    <div class="setting-row"><span>ListenBrainz User Token</span><input id="lb-tok" class="input-box" style="margin:0;max-width:200px" value="${esc(db.kv.listenbrainz || "")}" placeholder="رمز المستخدم" /></div>
+    <div class="setting-row"><span>حالة التمرير</span><span class="sub" id="lb-state">${db.kv.listenbrainz ? "جاهز" : "لا رمز محفوظ"}</span></div>
+
+    <div class="section-title">Last.fm</div>
+    <p class="sub" style="margin:0 0 10px">يحتاج Last.fm مفتاح API وسرًا وتوقيعًا (api_sig) يُحسب خارج التطبيق، فلا يمكن التمرير إليه من الهاتف مباشرة. استخدم ListenBrainz أعلاه.</p>
+    <div class="setting-row"><span>Last.fm API Key</span><input id="lfm-key" class="input-box" style="margin:0;max-width:200px" value="${esc(db.kv.lastfmKey || "")}" disabled /></div>
+
+    <div class="section-title">تصفية المحتوى</div>
+    <div class="setting-row"><span>إخفاء المحتوى الفاضح (Hide Explicit)</span><input id="opt-exp" type="checkbox" ${db.kv.hideExplicit === "true" ? "checked" : ""} /></div>
+    <p class="sub" style="margin:-6px 0 12px">يخفي من نتائج البحث والمكتبة كل ما يحمل وسم explicit في عنوانه.</p>
+
     <div class="section-title">التحديثات</div>
-    <div class="setting-row"><span>الإصدار الحالي</span><span class="sub">${esc(appVersion() || "1.2.0")}</span></div>
+    <div class="setting-row"><span>الإصدار الحالي</span><span class="sub">${esc(appVersion() || "1.2.1")}</span></div>
     <div class="setting-row"><span>فحص التحديثات</span><button id="btn-check-upd" class="btn-secondary">فحص</button></div>
     <div id="upd-result"></div>
   `;
@@ -765,13 +831,68 @@ function renderAddonsView(root) {
     toast("تم استيراد القائمة");
   });
 
+  root.querySelector("#sub-test").addEventListener("click", async () => {
+    const u = root.querySelector("#sub-url").value.trim();
+    const user = root.querySelector("#sub-user").value.trim();
+    const tok = root.querySelector("#sub-tok").value.trim();
+    const out = root.querySelector("#sub-result");
+    db.kv.subsonicUrl = u; db.kv.subsonicUser = user; db.kv.subsonicToken = tok; saveDb();
+    if (!u || !user || !tok) { out.innerHTML = `<p class="sub">املأ الرابط واسم المستخدم والرمز أولًا.</p>`; return; }
+    out.innerHTML = `<div class="state-line"><span class="spinner"></span> جاري الاتصال بالخادم…</div>`;
+    try {
+      const ok = await testSubsonicServer(u, user, tok, "wt");
+      out.innerHTML = ok
+        ? `<p class="sub">تم الاتصال بالخادم بنجاح — البيانات صحيحة.</p>`
+        : `<p class="sub">وصل الطلب لكن الخادم رفض المصادقة. تحقق من اسم المستخدم والرمز.</p>`;
+    } catch (_) {
+      out.innerHTML = `<p class="sub">تعذّر الوصول إلى الخادم — تحقق من الرابط واتصال الشبكة.</p>`;
+    }
+  });
+
+  const addonList = root.querySelector("#addon-list");
+  const paintAddons = () => {
+    const urls = db.kv.addonUrls || [];
+    addonList.innerHTML = urls.length
+      ? urls.map((u, i) => `<div class="setting-row"><span style="overflow:hidden;text-overflow:ellipsis">${esc(u)}</span><button class="btn-danger" data-adel="${i}">حذف</button></div>`).join("")
+      : `<p class="sub">لا روابط محفوظة.</p>`;
+    addonList.querySelectorAll("[data-adel]").forEach((b) => b.addEventListener("click", () => {
+      db.kv.addonUrls = (db.kv.addonUrls || []).filter((_, i) => i !== Number(b.dataset.adel));
+      saveDb();
+      paintAddons();
+    }));
+  };
+  paintAddons();
+  root.querySelector("#addon-add").addEventListener("click", () => {
+    const inp = root.querySelector("#addon-url");
+    const url = inp.value.trim();
+    if (!/^https?:\/\//i.test(url)) { toast("اكتب رابطًا يبدأ بـ http أو https"); return; }
+    db.kv.addonUrls = [...(db.kv.addonUrls || []), url];
+    saveDb();
+    inp.value = "";
+    paintAddons();
+    toast("تم حفظ الرابط — لا محرك يقرأه بعد");
+  });
+
+  root.querySelector("#lb-tok").addEventListener("change", (e) => {
+    db.kv.listenbrainz = e.target.value.trim();
+    saveDb();
+    root.querySelector("#lb-state").textContent = db.kv.listenbrainz ? "جاهز" : "لا رمز محفوظ";
+    toast(db.kv.listenbrainz ? "تم حفظ رمز ListenBrainz" : "تم مسح الرمز");
+  });
+
+  root.querySelector("#opt-exp").addEventListener("change", (e) => {
+    db.kv.hideExplicit = String(e.target.checked);
+    saveDb();
+    toast(e.target.checked ? "سيُخفى المحتوى الموسوم explicit" : "سيظهر كل المحتوى");
+  });
+
   root.querySelector("#btn-check-upd").addEventListener("click", async () => {
     const out = root.querySelector("#upd-result");
     out.innerHTML = `<div class="state-line"><span class="spinner"></span> جاري الفحص…</div>`;
     try {
       const rel = await checkLatestRelease("9nndr/wavetune");
       if (!rel) { out.innerHTML = `<p class="sub">تعذّر الوصول إلى صفحة الإصدارات.</p>`; return; }
-      const current = (appVersion() || "1.2.0").replace(/^v/, "");
+      const current = (appVersion() || "1.2.1").replace(/^v/, "");
       const latest = String(rel.tag || "").replace(/^v/, "");
       if (latest && latest !== current) {
         out.innerHTML = `<div class="empty-state">
@@ -846,7 +967,7 @@ async function runYouTubeSearch(res, q) {
       ytResults = [];
       ytState = { status: out.empty ? "empty" : "error", message: friendlyNativeError(out.error) };
     } else {
-      ytResults = remember(out.items.map((i) => ({
+      ytResults = remember(out.items.filter((i) => !hideExplicitOn() || !isExplicitTrack(i)).map((i) => ({
         id: i.id || `yt-${i.url}`,
         title: i.title || "مقطع",
         artist: "",
@@ -873,7 +994,9 @@ async function runYouTubeSearch(res, q) {
 
 function renderLibrarySearch(res, q) {
   const query = (q || "").toLowerCase();
-  const rows = db.tracks.filter((t) => !query || t.title.toLowerCase().includes(query) || t.artist.toLowerCase().includes(query));
+  const rows = db.tracks
+    .filter((t) => !hideExplicitOn() || !isExplicitTrack(t))
+    .filter((t) => !query || t.title.toLowerCase().includes(query) || t.artist.toLowerCase().includes(query));
   res.innerHTML = rows.length
     ? rows.map(renderTrackRow).join("")
     : `<p class="sub">لا يوجد في مكتبتك ما يطابق «${esc(q || "")}».</p>`;
@@ -1130,12 +1253,14 @@ function renderView() {
     root.innerHTML = `
       <div class="page-head"><h1>الإعدادات والنسخ الاحتياطي</h1></div>
       <div class="setting-row"><span>المظهر</span><select id="set-theme"><option value="dark" ${db.kv.theme === "dark" ? "selected" : ""}>داكن</option><option value="amoled" ${db.kv.theme === "amoled" ? "selected" : ""}>AMOLED أسود</option><option value="light" ${db.kv.theme === "light" ? "selected" : ""}>فاتح</option></select></div>
-      <div class="setting-row"><span>اللون الرئيسي</span><div class="swatch-row">${["#8b5cf6","#ec4899","#ef4444","#f59e0b","#10b981","#06b6d4"].map((c) => `<button class="swatch${(db.kv.accent || "#8b5cf6") === c ? " on" : ""}" data-accent="${c}" style="background:${c}"></button>`).join("")}</div></div>
+      <div class="setting-row"><span>اللون الرئيسي</span><div class="swatch-row">${["#8b5cf6","#ec4899","#ef4444","#f59e0b","#10b981","#06b6d4"].map((c) => `<button class="swatch${(db.kv.accent || "#8b5cf6") === c ? " on" : ""}" data-accent="${c}" style="background:${c}"></button>`).join("")}<input id="set-accent" class="accent-pick" type="color" value="${esc(db.kv.accent || "#8b5cf6")}" title="لون مخصص" /></div></div>
+      <div class="setting-row"><span>اللغة</span><select id="set-lang"><option value="ar" selected>العربية (RTL)</option><option value="en" disabled>English — غير متوفر</option></select></div>
+      <p class="sub" style="margin:-6px 0 12px">الواجهة عربية بالكامل في هذا الإصدار، ولا توجد نسخة إنجليزية بعد. الخيار الإنجليزي يظهر هنا لأنه كان في الإعدادات الأصلية، وهو معطّل حتى تُبنى الترجمة.</p>
       <div class="setting-row"><span>تصدير البيانات</span><button id="btn-export" class="btn-primary">تصدير</button></div>
       <div class="setting-row"><span>استيراد نسخة احتياطية</span><label class="btn-secondary" style="cursor:pointer">استيراد<input id="btn-import" type="file" accept=".json" hidden /></label></div>
       <div class="setting-row"><span>تقرير خطأ للإرسال</span><button id="btn-crash" class="btn-secondary">عرض</button></div>
       <div class="setting-row"><span>قدرات الجهاز</span><button id="btn-caps" class="btn-secondary">عرض</button></div>
-      <div class="setting-row"><span>الإصدار</span><span class="sub" id="set-version">1.2.0</span></div>
+      <div class="setting-row"><span>الإصدار</span><span class="sub" id="set-version">1.2.1</span></div>
     `;
     root.querySelector("#btn-crash").addEventListener("click", () => {
       const text = lastCrash();
@@ -1170,6 +1295,12 @@ function renderView() {
       root.querySelector("#set-version").textContent = appVersion();
     }
     root.querySelector("#set-theme").addEventListener("change", (e) => { db.kv.theme = e.target.value; saveDb(); applyTheme(); });
+    root.querySelector("#set-accent").addEventListener("change", (e) => {
+      db.kv.accent = e.target.value;
+      saveDb();
+      applyTheme();
+      renderView();
+    });
     root.querySelectorAll("[data-accent]").forEach((btn) => btn.addEventListener("click", () => {
       db.kv.accent = btn.dataset.accent; saveDb(); applyTheme();
       root.querySelectorAll(".swatch").forEach((b) => b.classList.toggle("on", b === btn));
