@@ -776,21 +776,21 @@ function renderAddonsView(root) {
     </div>
     <div id="addon-list">${(db.kv.addonUrls || []).length ? (db.kv.addonUrls || []).map((u, i) => `<div class="setting-row"><span style="overflow:hidden;text-overflow:ellipsis">${esc(u)}</span><button class="btn-danger" data-adel="${i}">حذف</button></div>`).join("") : `<p class="sub">لا روابط محفوظة.</p>`}</div>
 
-    <div class="section-title">التمرير إلى ListenBrainz</div>
-    <p class="sub" style="margin:0 0 10px">ضع رمز المستخدم من listenbrainz.org/profile. عند التشغيل يُرسل التطبيق «يُشغّل الآن» فعليًا إلى ListenBrainz.</p>
-    <div class="setting-row"><span>ListenBrainz User Token</span><input id="lb-tok" class="input-box" style="margin:0;max-width:200px" value="${esc(db.kv.listenbrainz || "")}" placeholder="رمز المستخدم" /></div>
-    <div class="setting-row"><span>حالة التمرير</span><span class="sub" id="lb-state">${db.kv.listenbrainz ? "جاهز" : "لا رمز محفوظ"}</span></div>
+    <div class="section-title">تسجيل الاستماع في ListenBrainz</div>
+    <p class="sub" style="margin:0 0 10px">ضع رمز المستخدم من صفحتك على listenbrainz.org. عند التشغيل يُرسل التطبيق «يُشغّل الآن» فعليًا إلى ListenBrainz.</p>
+    <div class="setting-row"><span>رمز مستخدم ListenBrainz</span><input id="lb-tok" class="input-box" style="margin:0;max-width:200px" value="${esc(db.kv.listenbrainz || "")}" placeholder="رمز المستخدم" /></div>
+    <div class="setting-row"><span>حالة التسجيل</span><span class="sub" id="lb-state">${db.kv.listenbrainz ? "جاهز" : "لا رمز محفوظ"}</span></div>
 
     <div class="section-title">Last.fm</div>
-    <p class="sub" style="margin:0 0 10px">يحتاج Last.fm مفتاح API وسرًا وتوقيعًا (api_sig) يُحسب خارج التطبيق، فلا يمكن التمرير إليه من الهاتف مباشرة. استخدم ListenBrainz أعلاه.</p>
-    <div class="setting-row"><span>Last.fm API Key</span><input id="lfm-key" class="input-box" style="margin:0;max-width:200px" value="${esc(db.kv.lastfmKey || "")}" disabled /></div>
+    <p class="sub" style="margin:0 0 10px">يحتاج Last.fm مفتاحًا وسرًا وتوقيعًا يُحسب خارج التطبيق، فلا يمكن إرسال الاستماع إليه من الهاتف مباشرة. استخدم ListenBrainz أعلاه.</p>
+    <div class="setting-row"><span>مفتاح Last.fm</span><input id="lfm-key" class="input-box" style="margin:0;max-width:200px" value="${esc(db.kv.lastfmKey || "")}" disabled /></div>
 
     <div class="section-title">تصفية المحتوى</div>
-    <div class="setting-row"><span>إخفاء المحتوى الفاضح (Hide Explicit)</span><input id="opt-exp" type="checkbox" ${db.kv.hideExplicit === "true" ? "checked" : ""} /></div>
-    <p class="sub" style="margin:-6px 0 12px">يخفي من نتائج البحث والمكتبة كل ما يحمل وسم explicit في عنوانه.</p>
+    <div class="setting-row"><span>إخفاء المحتوى الفاضح</span><input id="opt-exp" type="checkbox" ${db.kv.hideExplicit === "true" ? "checked" : ""} /></div>
+    <p class="sub" style="margin:-6px 0 12px">يخفي من نتائج البحث والمكتبة كل ما يحمل وسم المحتوى الفاضح في عنوانه.</p>
 
     <div class="section-title">التحديثات</div>
-    <div class="setting-row"><span>الإصدار الحالي</span><span class="sub">${esc(appVersion() || "1.2.1")}</span></div>
+    <div class="setting-row"><span>الإصدار الحالي</span><span class="sub">${esc(appVersion() || "1.2.2")}</span></div>
     <div class="setting-row"><span>فحص التحديثات</span><button id="btn-check-upd" class="btn-secondary">فحص</button></div>
     <div id="upd-result"></div>
   `;
@@ -883,7 +883,7 @@ function renderAddonsView(root) {
   root.querySelector("#opt-exp").addEventListener("change", (e) => {
     db.kv.hideExplicit = String(e.target.checked);
     saveDb();
-    toast(e.target.checked ? "سيُخفى المحتوى الموسوم explicit" : "سيظهر كل المحتوى");
+    toast(e.target.checked ? "سيُخفى المحتوى الفاضح من النتائج" : "سيظهر كل المحتوى");
   });
 
   root.querySelector("#btn-check-upd").addEventListener("click", async () => {
@@ -892,7 +892,7 @@ function renderAddonsView(root) {
     try {
       const rel = await checkLatestRelease("9nndr/wavetune");
       if (!rel) { out.innerHTML = `<p class="sub">تعذّر الوصول إلى صفحة الإصدارات.</p>`; return; }
-      const current = (appVersion() || "1.2.1").replace(/^v/, "");
+      const current = (appVersion() || "1.2.2").replace(/^v/, "");
       const latest = String(rel.tag || "").replace(/^v/, "");
       if (latest && latest !== current) {
         out.innerHTML = `<div class="empty-state">
@@ -1252,15 +1252,15 @@ function renderView() {
   if (view === "settings") {
     root.innerHTML = `
       <div class="page-head"><h1>الإعدادات والنسخ الاحتياطي</h1></div>
-      <div class="setting-row"><span>المظهر</span><select id="set-theme"><option value="dark" ${db.kv.theme === "dark" ? "selected" : ""}>داكن</option><option value="amoled" ${db.kv.theme === "amoled" ? "selected" : ""}>AMOLED أسود</option><option value="light" ${db.kv.theme === "light" ? "selected" : ""}>فاتح</option></select></div>
+      <div class="setting-row"><span>المظهر</span><select id="set-theme"><option value="dark" ${db.kv.theme === "dark" ? "selected" : ""}>داكن</option><option value="amoled" ${db.kv.theme === "amoled" ? "selected" : ""}>أسود AMOLED</option><option value="light" ${db.kv.theme === "light" ? "selected" : ""}>فاتح</option></select></div>
       <div class="setting-row"><span>اللون الرئيسي</span><div class="swatch-row">${["#8b5cf6","#ec4899","#ef4444","#f59e0b","#10b981","#06b6d4"].map((c) => `<button class="swatch${(db.kv.accent || "#8b5cf6") === c ? " on" : ""}" data-accent="${c}" style="background:${c}"></button>`).join("")}<input id="set-accent" class="accent-pick" type="color" value="${esc(db.kv.accent || "#8b5cf6")}" title="لون مخصص" /></div></div>
-      <div class="setting-row"><span>اللغة</span><select id="set-lang"><option value="ar" selected>العربية (RTL)</option><option value="en" disabled>English — غير متوفر</option></select></div>
+      <div class="setting-row"><span>اللغة</span><select id="set-lang"><option value="ar" selected>العربية — من اليمين إلى اليسار</option><option value="en" disabled>الإنجليزية — غير متوفر</option></select></div>
       <p class="sub" style="margin:-6px 0 12px">الواجهة عربية بالكامل في هذا الإصدار، ولا توجد نسخة إنجليزية بعد. الخيار الإنجليزي يظهر هنا لأنه كان في الإعدادات الأصلية، وهو معطّل حتى تُبنى الترجمة.</p>
       <div class="setting-row"><span>تصدير البيانات</span><button id="btn-export" class="btn-primary">تصدير</button></div>
       <div class="setting-row"><span>استيراد نسخة احتياطية</span><label class="btn-secondary" style="cursor:pointer">استيراد<input id="btn-import" type="file" accept=".json" hidden /></label></div>
       <div class="setting-row"><span>تقرير خطأ للإرسال</span><button id="btn-crash" class="btn-secondary">عرض</button></div>
       <div class="setting-row"><span>قدرات الجهاز</span><button id="btn-caps" class="btn-secondary">عرض</button></div>
-      <div class="setting-row"><span>الإصدار</span><span class="sub" id="set-version">1.2.1</span></div>
+      <div class="setting-row"><span>الإصدار</span><span class="sub" id="set-version">1.2.2</span></div>
     `;
     root.querySelector("#btn-crash").addEventListener("click", () => {
       const text = lastCrash();

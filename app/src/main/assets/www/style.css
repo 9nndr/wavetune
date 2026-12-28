@@ -335,7 +335,7 @@ html, body {
 #modal-body { overflow-y: auto; min-height: 0; }
 .modal-head h3 { margin: 0; }
 
-.toast-root { position: fixed; bottom: 88px; inset-inline: 16px; display: flex; flex-direction: column; gap: 6px; z-index: 99; pointer-events: none; }
+.toast-root { position: fixed; bottom: 152px; inset-inline: 16px; display: flex; flex-direction: column; gap: 6px; z-index: 99; pointer-events: none; }
 .toast { background: var(--elevated); color: var(--text); padding: 10px 14px; border-radius: 10px; font-size: 13px; align-self: center; box-shadow: 0 10px 24px rgba(0,0,0,0.4); }
 
 /* Mobile / Android Responsive Layout */
