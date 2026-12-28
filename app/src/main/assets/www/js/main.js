@@ -188,12 +188,12 @@ function openModal(title, html, onMount) {
 
 function openSignalPath() {
   const r = dsp.signalPathReport();
-  openModal("Signal Path — مسار الصوت", `
-    <div class="setting-row"><span>Sample Rate</span><b>${esc(r.sampleRate)}</b></div>
-    <div class="setting-row"><span>Engine State</span><b>${esc(r.state)}</b></div>
-    <div class="setting-row"><span>15-Band EQ Preset</span><b>${esc(r.eqPreset)} (${r.bandsActive} active)</b></div>
-    <div class="setting-row"><span>Spatial Mode</span><b>${esc(r.spatial.toUpperCase())}</b></div>
-    <div class="setting-row"><span>Remix / Speed</span><b>${esc(r.remix)} (${esc(r.speed)})</b></div>
+  openModal("مسار الصوت", `
+    <div class="setting-row"><span>معدل العينة</span><b>${esc(r.sampleRate)}</b></div>
+    <div class="setting-row"><span>حالة المحرك</span><b>${esc(r.state)}</b></div>
+    <div class="setting-row"><span>وضع المعادل</span><b>${PRESET_LABEL[r.eqPreset] || esc(r.eqPreset)} (${r.bandsActive} نشط)</b></div>
+    <div class="setting-row"><span>الوضع المكاني</span><b>${({ off: "عادي", "8d": "دوران 8D", "3d": "مجسّم 3D" })[r.spatial] || esc(r.spatial)}</b></div>
+    <div class="setting-row"><span>السرعة والتأثير</span><b>${({ normal: "عادي", slowed: "مبطّأ + صدى", nightcore: "سريع ×1.25" })[r.remix] || esc(r.remix)} (${esc(r.speed)})</b></div>
   `);
 }
 
@@ -238,6 +238,8 @@ function openSleepTimer() {
 function ico(name, cls = "ico") {
   return `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 }
+
+const PRESET_LABEL = { flat: "مسطّح", bass: "باس", vocal: "غناء", rock: "روك", electronic: "إلكتروني", clarity: "نقاء", none: "بدون" };
 
 const SOURCE_LABEL = { local: "ملف محلي", radio: "راديو", youtube: "يوتيوب", stream: "بث", podcast: "بودكاست" };
 
@@ -294,7 +296,7 @@ function renderNpSide() {
 function renderDspPanel(container) {
   container.innerHTML = `
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">
-      ${Object.keys(EQ_PRESETS).map((p) => `<button class="chip-btn" data-preset="${p}">${p.toUpperCase()}</button>`).join("")}
+      ${Object.keys(EQ_PRESETS).map((p) => `<button class="chip-btn" data-preset="${p}">${PRESET_LABEL[p] || p}</button>`).join("")}
     </div>
     <div class="eq-grid">
       ${ISO_BANDS.map((f, i) => `
@@ -304,15 +306,15 @@ function renderDspPanel(container) {
         </div>
       `).join("")}
     </div>
-    <div class="section-title">الصوت المكاني (Spatial Audio)</div>
+    <div class="section-title">الصوت المكاني</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
-      ${[["off", "عادي"], ["8d", "8D Audio"], ["3d", "3D Sound"]].map(([m, label]) => `<button class="chip-btn ${dsp.spatialMode === m ? "btn-primary" : ""}" data-spatial="${m}">${label}</button>`).join("")}
+      ${[["off", "عادي"], ["8d", "دوران 8D"], ["3d", "مجسّم 3D"]].map(([m, label]) => `<button class="chip-btn ${dsp.spatialMode === m ? "btn-primary" : ""}" data-spatial="${m}">${label}</button>`).join("")}
     </div>
-    <div class="section-title">Remix / Speed</div>
+    <div class="section-title">السرعة والتأثير</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
-      ${[["normal", "1.0x عادي"], ["slowed", "Slowed + Reverb"], ["nightcore", "Nightcore 1.25x"]].map(([m, label]) => `<button class="chip-btn ${dsp.remixMode === m ? "btn-primary" : ""}" data-remix="${m}">${label}</button>`).join("")}
+      ${[["normal", "عادي ×1.0"], ["slowed", "مبطّأ + صدى"], ["nightcore", "سريع ×1.25"]].map(([m, label]) => `<button class="chip-btn ${dsp.remixMode === m ? "btn-primary" : ""}" data-remix="${m}">${label}</button>`).join("")}
     </div>
-    <div class="section-title">AutoEq — تصحيح السماعات</div>
+    <div class="section-title">تصحيح السماعات (AutoEq)</div>
     <div class="setting-row">
       <span>طراز السماعة</span>
       <select id="dsp-autoeq">
@@ -320,17 +322,17 @@ function renderDspPanel(container) {
       </select>
     </div>
     <div class="setting-row" style="margin-top:10px">
-      <span>Crossfade (${Number(db.kv.crossfade || 0)}s)</span>
+      <span>الدمج بين المقاطع (${Number(db.kv.crossfade || 0)} ثانية)</span>
       <input id="dsp-xfade" type="range" min="0" max="12" step="1" value="${Number(db.kv.crossfade || 0)}" />
     </div>
     <div class="setting-row" style="margin-top:10px">
-      <span>Loudness Normalization</span>
+      <span>تسوية مستوى الصوت</span>
       <select id="dsp-loud">
-        ${["quiet", "normal", "loud"].map((m) => `<option value="${m}" ${(db.kv.loudness || "loud") === m ? "selected" : ""}>${m.toUpperCase()}</option>`).join("")}
+        ${["quiet", "normal", "loud"].map((m) => `<option value="${m}" ${(db.kv.loudness || "loud") === m ? "selected" : ""}>${({ quiet: "هادئ", normal: "عادي", loud: "عالٍ" })[m]}</option>`).join("")}
       </select>
     </div>
     <div class="setting-row" style="margin-top:10px">
-      <span>Stereo Balance</span>
+      <span>التوازن بين السماعتين</span>
       <input id="dsp-bal" type="range" min="-1" max="1" step="0.05" value="${dsp.balance}" />
     </div>
   `;
@@ -340,7 +342,7 @@ function renderDspPanel(container) {
     db.kv.eqPreset = btn.dataset.preset;
     saveDb();
     renderDspPanel(container);
-    toast(`Preset: ${btn.dataset.preset}`);
+    toast(`المعادل: ${PRESET_LABEL[btn.dataset.preset] || btn.dataset.preset}`);
   }));
   container.querySelectorAll("[data-band]").forEach((inp) => inp.addEventListener("input", () => {
     dsp.ensureInit();
@@ -608,7 +610,7 @@ function renderView() {
         </div>
       </div>
       <div class="mood-row">
-        ${["Chill", "Focus", "Ambient", "Arabic", "Electronic", "Lo-Fi"].map((m) => `<button class="chip-btn" data-mood="${m}">${m}</button>`).join("")}
+        ${[["Chill","هادئ"],["Focus","تركيز"],["Ambient","أجواء"],["Arabic","عربي"],["Electronic","إلكتروني"],["Lo-Fi","لو-فاي"]].map(([k,label]) => `<button class="chip-btn" data-mood="${k}">${label}</button>`).join("")}
       </div>
       <div class="section-title">قوائمك اليومية</div>
       <div class="card-grid">
@@ -640,7 +642,7 @@ function renderView() {
   if (view === "search") {
     root.innerHTML = `
       <div class="page-head"><h1>بحث موحّد</h1></div>
-      <input id="search-box" class="input-box" placeholder="ابحث في مكتبتك أو اضغط Enter للبحث في الراديو المباشر..." />
+      <input id="search-box" class="input-box" placeholder="ابحث في مكتبتك أو اضغط إدخال للبحث في الراديو المباشر" />
       <div id="search-results">${db.tracks.map(renderTrackRow).join("")}</div>
     `;
     const box = root.querySelector("#search-box");
@@ -666,12 +668,12 @@ function renderView() {
     root.innerHTML = `
       <div class="page-head"><h1>الراديو المباشر (50,000+ محطة)</h1></div>
       <div style="display:flex;gap:8px;margin-bottom:14px">
-        <input id="rb-q" class="input-box" style="margin:0" placeholder="ابحث بالاسم أو الدولة أو النوع (مثال: arabic, jazz, lofi)" />
+        <input id="rb-q" class="input-box" style="margin:0" placeholder="ابحث بالاسم أو النوع أو الدولة" />
         <button id="rb-go" class="btn-primary">بحث</button>
       </div>
-      <form id="custom-radio-form" style="display:flex;gap:8px;margin-bottom:12px">
+      <form id="custom-radio-form" class="wrap-row" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px">
         <input id="cr-name" class="input-box" style="margin:0" placeholder="اسم المحطة" required />
-        <input id="cr-url" class="input-box" style="margin:0" placeholder="رابط البث المباشر (MP3/AAC)" required />
+        <input id="cr-url" class="input-box" style="margin:0" placeholder="رابط البث المباشر" required />
         <button class="btn-secondary" type="submit">إضافة</button>
       </form>
       <div id="rb-list">${(radioResults.length ? radioResults : db.tracks.filter((t) => t.source === "radio")).map(renderTrackRow).join("")}</div>
@@ -717,7 +719,7 @@ function renderView() {
   }
 
   if (view === "dsp") {
-    root.innerHTML = `<div class="page-head"><h1>الصوت والمعادل 15-Band ISO</h1><button id="btn-sig" class="btn-secondary">Signal Path</button></div><div id="dsp-host"></div>`;
+    root.innerHTML = `<div class="page-head"><h1>الصوت والمعادل — 15 تردد</h1><button id="btn-sig" class="btn-secondary">مسار الصوت</button></div><div id="dsp-host"></div>`;
     root.querySelector("#btn-sig").addEventListener("click", openSignalPath);
     renderDspPanel(root.querySelector("#dsp-host"));
     return;
@@ -728,7 +730,7 @@ function renderView() {
     const top = topId ? getTrack(topId) : null;
     root.innerHTML = `
       <div class="wrapped-card">
-        <div style="font-size:13px;opacity:.85">WaveTune Wrapped</div>
+        <div style="font-size:13px;opacity:.85">حصيلتك على ويف تيون</div>
         <h1 style="margin:6px 0">${db.stats.plays || 0} عملية تشغيل</h1>
         <p style="margin:0;opacity:.9">${top ? `المقطع الأكثر تشغيلًا: ${esc(top.title)}` : "ابدأ الاستماع لتظهر إحصائياتك هنا"}</p>
       </div>
@@ -802,7 +804,7 @@ function wireShell() {
     files.forEach((f) => {
       const url = URL.createObjectURL(f);
       const id = `local-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-      db.tracks.unshift({ id, title: f.name.replace(/\.[^.]+$/, ""), artist: "Local File", album: "Device", url, source: "local", duration: 0, lrc: "" });
+      db.tracks.unshift({ id, title: f.name.replace(/\.[^.]+$/, ""), artist: "ملف محلي", album: "الجهاز", url, source: "local", duration: 0, lrc: "" });
       queue.unshift(id);
     });
     if (files.length) {

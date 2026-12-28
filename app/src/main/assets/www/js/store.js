@@ -47,8 +47,8 @@ function defaultState() {
       },
     ],
     playlists: [
-      { id: "pl-chill", name: "Focus & Chill", trackIds: ["radio-1", "radio-2"] },
-      { id: "pl-night", name: "Late Night Drives", trackIds: ["radio-3", "radio-1"] },
+      { id: "pl-chill", name: "تركيز واسترخاء", trackIds: ["radio-1", "radio-2"] },
+      { id: "pl-night", name: "قيادة ليلية", trackIds: ["radio-3", "radio-1"] },
     ],
     likes: ["radio-1"],
     history: [],

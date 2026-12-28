@@ -246,7 +246,7 @@ html, body {
 .now-playing {
   position: fixed;
   inset: 0;
-  background: radial-gradient(circle at top, rgba(139,92,246,0.22), var(--bg) 58%);
+  background: radial-gradient(circle at top, rgba(139,92,246,0.22), transparent 58%), var(--bg);
   z-index: 60;
   display: flex;
   flex-direction: column;
@@ -482,4 +482,28 @@ input[type="checkbox"]:checked::after { transform: translateX(-20px); background
   text-align: left;
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+
+/* --- شرائح المزاج: تلتف بدل أن تُقطع على الهاتف --- */
+@media (max-width: 820px) {
+  .mood-row {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    gap: 6px;
+  }
+  .mood-row .chip-btn { font-size: 12.5px; padding: 8px 12px; }
+}
+
+/* --- عناوين لاتينية داخل واجهة عربية: القصّ من النهاية لا من البداية --- */
+.mini-track .title,
+.mini-track .sub,
+.track-row .title,
+.track-row .sub,
+.media-card .title {
+  unicode-bidi: plaintext;
+}
+@media (max-width: 820px) {
+  #custom-radio-form .input-box { flex: 1 1 46%; }
+  #custom-radio-form button { flex: 1 1 100%; }
 }
