@@ -50,7 +50,7 @@ object NativeStreamEngine {
                     put("title", item.name ?: "")
                     put("artist", "")
                     put("url", item.url)
-                    put("duration", runCatching { item.duration }.getOrDefault(0L))
+                    put("duration", 0)
                     put("source", "youtube")
                 })
             }
@@ -83,7 +83,6 @@ object NativeStreamEngine {
                     .put("ok", true)
                     .put("url", best.content)
                     .put("title", info.name ?: "")
-                    .put("duration", runCatching { info.duration }.getOrDefault(0L))
                     .toString()
             }
         } catch (e: Exception) {
