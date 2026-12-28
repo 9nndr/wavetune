@@ -5,6 +5,16 @@ plugins {
 
 android {
     namespace = "com.wavetune.android"
+
+    signingConfigs {
+        create("release") {
+            val ksPath = System.getenv("KEYSTORE_PATH") ?: "keystore/wavetune.jks"
+            storeFile = file(ksPath)
+            storePassword = System.getenv("KEYSTORE_PASSWORD") ?: ""
+            keyAlias = System.getenv("KEY_ALIAS") ?: "wavetune"
+            keyPassword = System.getenv("KEY_PASSWORD") ?: ""
+        }
+    }
     compileSdk = 35
 
     defaultConfig {
@@ -17,6 +27,7 @@ android {
 
     buildTypes {
         release {
+            signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
