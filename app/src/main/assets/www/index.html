@@ -35,6 +35,8 @@
     <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 8.2v.2"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
     <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v10M8 10.5l4 4 4-4M5 19h14"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6.5 17c1-1.2 1.5-2.6 1.5-4.2V11a4 4 0 0 1 8 0v1.8c0 1.6.5 3 1.5 4.2z"/><path d="M10.5 20a1.8 1.8 0 0 0 3 0"/></symbol>
   </svg>
   <div id="app" class="shell">
     <!-- Adaptive Sidebar (PC) / Bottom Nav (Android) -->
@@ -131,6 +133,8 @@
             <button id="np-mode-lyrics" class="chip-btn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-lyrics"/></svg> الكلمات</button>
             <button id="np-mode-queue" class="chip-btn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-list"/></svg> القائمة</button>
             <button id="np-mode-dsp" class="chip-btn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-sliders"/></svg> الصوت</button>
+            <button id="np-download" class="chip-btn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-download"/></svg> تنزيل</button>
+            <button id="np-ringtone" class="chip-btn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bell"/></svg> نغمة رنين</button>
           </div>
         </div>
         <div class="np-side-col">
@@ -151,7 +155,8 @@
     </div>
 
     <div id="toast-root" class="toast-root"></div>
-    <audio id="audio-el" crossorigin="anonymous" preload="metadata"></audio>
+    <audio id="audio-el" preload="metadata"></audio>
+    <audio id="audio-dsp" crossorigin="anonymous" preload="metadata"></audio>
   </div>
   <script type="module" src="js/main.js"></script>
 </body>

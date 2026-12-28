@@ -2,10 +2,14 @@ package com.wavetune.android
 
 import android.annotation.SuppressLint
 import android.content.ContentValues
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
@@ -15,6 +19,8 @@ import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import android.widget.Toast
+import org.json.JSONObject
+import java.util.concurrent.Executors
 
 class WaveDbHelper(context: Context) : SQLiteOpenHelper(context, "wavetune.sqlite3", null, 1) {
     override fun onCreate(db: SQLiteDatabase) {
@@ -37,20 +43,85 @@ class WaveDbHelper(context: Context) : SQLiteOpenHelper(context, "wavetune.sqlit
     }
 }
 
-class WaveBridge(private val context: Context, private val activity: MainActivity, private val db: WaveDbHelper) {
+/**
+ * JS bridge. Slow calls (network extraction, downloads) run on a worker thread and answer
+ * through window.__waveNativeCb(callbackId, jsonString), so the UI never blocks.
+ */
+class WaveBridge(
+    private val context: Context,
+    private val activity: MainActivity,
+    private val db: WaveDbHelper
+) {
+    private val worker = Executors.newSingleThreadExecutor()
+
+    private fun deliver(callbackId: String, payload: String) {
+        val safeId = JSONObject.quote(callbackId)
+        activity.runJs("window.__waveNativeCb && window.__waveNativeCb($safeId, ${JSONObject.quote(payload)});")
+    }
+
+    private fun answer(callbackId: String, block: () -> String) {
+        worker.execute {
+            val result = try {
+                block()
+            } catch (e: Exception) {
+                JSONObject().put("ok", false).put("error", e.message ?: e.javaClass.simpleName).toString()
+            }
+            deliver(callbackId, result)
+        }
+    }
+
+    // --- storage ---
     @JavascriptInterface fun kvGet(key: String): String? = db.kvGet(key)
     @JavascriptInterface fun kvSet(key: String, value: String) = db.kvSet(key, value)
-    @JavascriptInterface fun streamSearch(query: String): String = NativeStreamEngine.searchYouTubeMusic(query)
-    @JavascriptInterface fun streamResolve(pageUrl: String): String = NativeStreamEngine.resolveBestAudioUrl(pageUrl)
-    @JavascriptInterface fun downloadOffline(url: String, title: String): Boolean = NativeStreamEngine.downloadOffline(context, url, title)
-    @JavascriptInterface fun setRingtone(path: String): Boolean = NativeStreamEngine.setRingtoneFromFile(context, path)
-    @JavascriptInterface fun engineCapabilities(): String =
-        """{"newpipe":true,"exoCache512mb":true,"mediaSession":true,"offlineDownload":true,"castRouter":true}"""
+
+    // --- online search / streaming ---
+    @JavascriptInterface fun streamSearchAsync(query: String, callbackId: String) =
+        answer(callbackId) { NativeStreamEngine.searchYouTubeMusic(query) }
+
+    @JavascriptInterface fun streamResolveAsync(pageUrl: String, callbackId: String) =
+        answer(callbackId) { NativeStreamEngine.resolveBestAudioUrl(pageUrl) }
+
+    @JavascriptInterface fun downloadOfflineAsync(url: String, title: String, callbackId: String) =
+        answer(callbackId) { NativeStreamEngine.downloadOffline(context, url, title) }
+
+    @JavascriptInterface fun setRingtoneAsync(filePath: String, callbackId: String) =
+        answer(callbackId) { NativeStreamEngine.setRingtoneFromFile(context, filePath) }
+
+    @JavascriptInterface fun engineCapabilities(): String = JSONObject()
+        .put("newpipe", true)
+        .put("offlineDownload", true)
+        .put("ringtone", true)
+        .put("backgroundAudio", true)
+        .put("mediaSession", false)
+        .put("castRouter", false)
+        .toString()
+
+    // --- shell helpers ---
+    @JavascriptInterface fun setAtHome(flag: Boolean) = activity.setShellAtHome(flag)
+
+    @JavascriptInterface fun appVersion(): String = BuildConfig.VERSION_NAME
+
+    @JavascriptInterface fun lastCrash(): String = WaveApp.readCrash(context)
+
+    @JavascriptInterface fun copyText(text: String) {
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText("WaveTune", text))
+    }
+
+    @JavascriptInterface fun openUrl(url: String) {
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            })
+        } catch (_: Exception) {
+        }
+    }
 }
 
 class MainActivity : AppCompatActivity() {
     private lateinit var webView: WebView
     private lateinit var db: WaveDbHelper
+    private var shellAtHome = true
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -62,6 +133,7 @@ class MainActivity : AppCompatActivity() {
             settings.domStorageEnabled = true
             settings.mediaPlaybackRequiresUserGesture = false
             settings.allowFileAccessFromFileURLs = true
+            settings.userAgentString = (settings.userAgentString ?: "") + " WaveTune/" + BuildConfig.VERSION_NAME
             webChromeClient = WebChromeClient()
             webViewClient = WebViewClient()
             addJavascriptInterface(WaveBridge(this@MainActivity, this@MainActivity, db), "WaveAndroid")
@@ -72,14 +144,16 @@ class MainActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (shellAtHome) finish()
-                else webView.evaluateJavascript("window.waveHandleBack && window.waveHandleBack()", null)
+                else runJs("window.waveHandleBack && window.waveHandleBack();")
             }
         })
 
         promptLastCrashIfAny()
     }
 
-    private var shellAtHome = true
+    fun runJs(js: String) {
+        runOnUiThread { if (!isFinishing) webView.evaluateJavascript(js, null) }
+    }
 
     fun setShellAtHome(flag: Boolean) {
         shellAtHome = flag
@@ -99,16 +173,6 @@ class MainActivity : AppCompatActivity() {
             .setNegativeButton(getString(R.string.crash_later)) { _, _ -> }
             .setCancelable(true)
             .show()
-    }
-
-    override fun onPause() {
-        super.onPause()
-        webView.onPause()
-    }
-
-    override fun onResume() {
-        super.onResume()
-        webView.onResume()
     }
 
     override fun onDestroy() {

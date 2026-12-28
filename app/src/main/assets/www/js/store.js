@@ -73,7 +73,7 @@ function writeAll(data) {
   const json = JSON.stringify(data);
   localStorage.setItem(LS_KEY, json);
   const a = nativeAndroid();
-  if (a) a.kvSet("app_state", json);
+  if (a) { try { a.kvSet("app_state", json); } catch (_) {} }
   const t = nativeTauri();
   if (t) t("db_kv_set", { key: "app_state", value: json }).catch(() => {});
 }
@@ -103,27 +103,6 @@ export const store = {
     }
     writeAll(parsed);
     return parsed;
-  },
-  // Native hooks (fetched via Gradle/Cargo at GitHub Actions compile time)
-  async streamSearch(query) {
-    const a = nativeAndroid();
-    if (a?.streamSearch) return JSON.parse(a.streamSearch(query) || "[]");
-    return [];
-  },
-  async streamResolve(pageUrl) {
-    const a = nativeAndroid();
-    if (a?.streamResolve) return a.streamResolve(pageUrl) || "";
-    return pageUrl;
-  },
-  downloadOffline(url, title) {
-    const a = nativeAndroid();
-    if (a?.downloadOffline) return Boolean(a.downloadOffline(url, title));
-    return false;
-  },
-  setRingtone(filePath) {
-    const a = nativeAndroid();
-    if (a?.setRingtone) return Boolean(a.setRingtone(filePath));
-    return false;
   },
   async fetchRemoteJson(url) {
     const t = nativeTauri();
