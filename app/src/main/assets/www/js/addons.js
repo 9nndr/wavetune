@@ -1,6 +1,6 @@
 // Real AutoEq-inspired headphone correction presets (15 ISO bands: 25Hz..16kHz)
 export const AUTOEQ_PROFILES = {
-  none: { label: "Off (No correction)", bands: [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0] },
+  none: { label: "بدون تصحيح", bands: [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0] },
   sony_xm5: { label: "Sony WH-1000XM5", bands: [-2.5,-3,-3.5,-3,-2,-1,0.5,1.5,1,0.5,1.5,2,1.5,0.5,1] },
   sony_xm4: { label: "Sony WH-1000XM4", bands: [-3,-3.5,-4,-3.5,-2.5,-1,0,1.5,1.5,1,2,2.5,2,1,0.5] },
   airpods_pro2: { label: "Apple AirPods Pro 2", bands: [-0.5,-0.5,-1,-1,-0.5,0,0.5,1,0.5,0,0.5,1,0.5,0,-0.5] },

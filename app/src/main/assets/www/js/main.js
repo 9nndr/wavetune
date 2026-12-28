@@ -190,15 +190,15 @@ function openSignalPath() {
   const r = dsp.signalPathReport();
   openModal("مسار الصوت", `
     <div class="setting-row"><span>معدل العينة</span><b>${esc(r.sampleRate)}</b></div>
-    <div class="setting-row"><span>حالة المحرك</span><b>${esc(r.state)}</b></div>
+    <div class="setting-row"><span>حالة المحرك</span><b>${({ running: "يعمل", playing: "يعمل", idle: "متوقف", paused: "متوقف", stopped: "متوقف" })[r.state] || "متوقف"}</b></div>
     <div class="setting-row"><span>وضع المعادل</span><b>${PRESET_LABEL[r.eqPreset] || esc(r.eqPreset)} (${r.bandsActive} نشط)</b></div>
-    <div class="setting-row"><span>الوضع المكاني</span><b>${({ off: "عادي", "8d": "دوران 8D", "3d": "مجسّم 3D" })[r.spatial] || esc(r.spatial)}</b></div>
+    <div class="setting-row"><span>الوضع المكاني</span><b>${({ off: "عادي", "8d": "دوران ثماني الأبعاد", "3d": "مجسّم ثلاثي الأبعاد" })[r.spatial] || esc(r.spatial)}</b></div>
     <div class="setting-row"><span>السرعة والتأثير</span><b>${({ normal: "عادي", slowed: "مبطّأ + صدى", nightcore: "سريع ×1.25" })[r.remix] || esc(r.remix)} (${esc(r.speed)})</b></div>
   `);
 }
 
 function openSleepTimer() {
-  openModal("مؤقت النوم (Sleep Timer)", `
+  openModal("مؤقت النوم", `
     <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px">
       ${[15, 30, 45, 60, 90].map((m) => `<button class="chip-btn" data-min="${m}">${m} دقيقة</button>`).join("")}
       <button class="btn-danger" data-min="0">إيقاف المؤقت</button>
@@ -308,13 +308,13 @@ function renderDspPanel(container) {
     </div>
     <div class="section-title">الصوت المكاني</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
-      ${[["off", "عادي"], ["8d", "دوران 8D"], ["3d", "مجسّم 3D"]].map(([m, label]) => `<button class="chip-btn ${dsp.spatialMode === m ? "btn-primary" : ""}" data-spatial="${m}">${label}</button>`).join("")}
+      ${[["off", "عادي"], ["8d", "دوران ثماني الأبعاد"], ["3d", "مجسّم ثلاثي الأبعاد"]].map(([m, label]) => `<button class="chip-btn ${dsp.spatialMode === m ? "btn-primary" : ""}" data-spatial="${m}">${label}</button>`).join("")}
     </div>
     <div class="section-title">السرعة والتأثير</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       ${[["normal", "عادي ×1.0"], ["slowed", "مبطّأ + صدى"], ["nightcore", "سريع ×1.25"]].map(([m, label]) => `<button class="chip-btn ${dsp.remixMode === m ? "btn-primary" : ""}" data-remix="${m}">${label}</button>`).join("")}
     </div>
-    <div class="section-title">تصحيح السماعات (AutoEq)</div>
+    <div class="section-title">تصحيح السماعات</div>
     <div class="setting-row">
       <span>طراز السماعة</span>
       <select id="dsp-autoeq">
@@ -395,7 +395,7 @@ async function searchRadio(query = "chill") {
     radioResults = items.filter((s) => s.url_resolved).map((s) => ({
       id: `rb-${s.stationuuid}`,
       title: s.name.trim(),
-      artist: `${s.country || "Global"} · ${s.bitrate || 128} kbps`,
+      artist: `${s.country || "عالمي"} · ${s.bitrate || 128} kbps`,
       album: "Radio Browser",
       url: s.url_resolved,
       source: "radio",
@@ -481,7 +481,7 @@ function renderPodcastsView(root) {
             <button class="${isSub ? "btn-danger" : "btn-primary"} full-btn" data-sub="${esc(p.id)}">${isSub ? "إلغاء الاشتراك" : "اشتراك"}</button>
           </div>
         `;
-      }).join("") : `<p class="sub">ابحث عن أي بودكاست عبر iTunes Search API (بدون مفتاح أو حساب).</p>`}
+      }).join("") : `<p class="sub">ابحث عن أي بودكاست عبر خدمة iTunes (بدون مفتاح أو حساب).</p>`}
     </div>
   `;
   root.querySelector("#pod-go").addEventListener("click", async () => {
@@ -506,35 +506,38 @@ function renderAddonsView(root) {
   root.innerHTML = `
     <div class="page-head"><h1>الإضافات والتكاملات</h1><button id="btn-check-upd" class="btn-secondary">فحص التحديثات</button></div>
 
-    <div class="section-title">إضافات الصوت (Lossless / HTTPS Manifest Add-ons)</div>
+    <div class="section-title">إضافات الصوت</div>
+    <p class="sub" style="margin:0 0 10px">جودة بدون فقدان عبر روابط إضافات متوافقة</p>
     <form id="addon-form" style="display:flex;gap:8px;margin-bottom:10px">
       <input id="addon-url" class="input-box" style="margin:0" placeholder="https://example.com/manifest.json" required />
       <button class="btn-primary" type="submit">إضافة</button>
     </form>
-    <div>${addons.length ? addons.map((a, idx) => `<div class="setting-row"><span style="overflow:hidden;text-overflow:ellipsis">${esc(a.url)}</span><button class="btn-danger" data-adel="${idx}">حذف</button></div>`).join("") : `<p class="sub">أضف رابط Add-on متوافق (مثل AerTune) لتفعيل مصادر Lossless.</p>`}</div>
+    <div>${addons.length ? addons.map((a, idx) => `<div class="setting-row"><span style="overflow:hidden;text-overflow:ellipsis">${esc(a.url)}</span><button class="btn-danger" data-adel="${idx}">حذف</button></div>`).join("") : `<p class="sub">أضف رابط إضافة متوافق (مثل AerTune) لتفعيل مصادر الجودة بدون فقدان.</p>`}</div>
 
-    <div class="section-title">SponsorBlock (تخطي المقاطع غير الموسيقية)</div>
-    <div class="setting-row"><span>تفعيل تخطي الفواصل (SponsorBlock)</span><input id="opt-sb" type="checkbox" ${db.kv.sponsorBlock === "true" ? "checked" : ""} /></div>
+    <div class="section-title">تخطي المقاطع غير الموسيقية</div>
+    <div class="setting-row"><span>تفعيل تخطي الفواصل</span><input id="opt-sb" type="checkbox" ${db.kv.sponsorBlock === "true" ? "checked" : ""} /></div>
 
-    <div class="section-title">خادم Subsonic / Navidrome / Airsonic</div>
+    <div class="section-title">خادم الموسيقى</div>
+    <p class="sub" style="margin:0 0 10px" dir="ltr">Subsonic · Navidrome · Airsonic</p>
     <div class="setting-row" style="flex-direction:column;align-items:stretch;gap:8px">
-      <input id="sub-url" class="input-box" style="margin:0" placeholder="https://music.example.com" value="${esc(db.kv.subsonicUrl || "")}" />
+      <input id="sub-url" class="input-box" style="margin:0;flex:none;height:46px" placeholder="https://music.example.com" value="${esc(db.kv.subsonicUrl || "")}" />
       <div style="display:flex;gap:8px">
-        <input id="sub-user" class="input-box" style="margin:0" placeholder="Username" value="${esc(db.kv.subsonicUser || "")}" />
-        <input id="sub-tok" class="input-box" style="margin:0" placeholder="Token" value="${esc(db.kv.subsonicToken || "")}" />
+        <input id="sub-user" class="input-box" style="margin:0" placeholder="اسم المستخدم" value="${esc(db.kv.subsonicUser || "")}" />
+        <input id="sub-tok" class="input-box" style="margin:0" placeholder="الرمز" value="${esc(db.kv.subsonicToken || "")}" />
         <button id="sub-test" class="btn-primary">اختبار</button>
       </div>
     </div>
 
-    <div class="section-title">استيراد قوائم Spotify / Exportify / TuneMyMusic (CSV)</div>
+    <div class="section-title">استيراد قوائم التشغيل</div>
+    <p class="sub" style="margin:0 0 10px" dir="ltr">Spotify · Exportify · TuneMyMusic · CSV</p>
     <div class="setting-row">
-      <span>اختر ملف CSV لاستيراد الأغاني مباشرة</span>
-      <label class="btn-primary" style="cursor:pointer">استيراد CSV<input id="csv-import" type="file" accept=".csv" hidden /></label>
+      <span>اختر ملفًا لاستيراد الأغاني مباشرة</span>
+      <label class="btn-primary" style="cursor:pointer">استيراد<input id="csv-import" type="file" accept=".csv" hidden /></label>
     </div>
 
-    <div class="section-title">Scrobbling & تصفية المحتوى</div>
-    <div class="setting-row"><span>ListenBrainz User Token</span><input id="lb-tok" class="input-box" style="margin:0;max-width:220px" value="${esc(db.kv.listenbrainz || "")}" /></div>
-    <div class="setting-row"><span>Last.fm API Key</span><input id="lfm-key" class="input-box" style="margin:0;max-width:220px" value="${esc(db.kv.lastfmKey || "")}" /></div>
+    <div class="section-title">المزامنة مع Last.fm وتصفية المحتوى</div>
+    <div class="setting-row"><span>رمز ListenBrainz</span><input id="lb-tok" class="input-box" style="margin:0;max-width:220px" value="${esc(db.kv.listenbrainz || "")}" /></div>
+    <div class="setting-row"><span>مفتاح Last.fm</span><input id="lfm-key" class="input-box" style="margin:0;max-width:220px" value="${esc(db.kv.lastfmKey || "")}" /></div>
     <div class="setting-row"><span>إخفاء المحتوى الفاضح</span><input id="opt-exp" type="checkbox" ${db.kv.hideExplicit === "true" ? "checked" : ""} /></div>
   `;
 
@@ -602,7 +605,7 @@ function renderView() {
       <div class="page-head">
         <div>
           <h1>مرحبًا بك في WaveTune</h1>
-          <p class="sub">نسخة مبنية من الصفر بالكامل — صوت، EQ 15 تردد، 8D/3D، راديو مباشر، كلمات متزامنة</p>
+          <p class="sub">نسخة مبنية من الصفر بالكامل — صوت، معادل 15 تردد، مجسّم وثماني الأبعاد، راديو مباشر، كلمات متزامنة</p>
         </div>
         <div style="display:flex;gap:8px">
           <button id="home-mic" class="btn-secondary">${ico("mic")} ما هذه الأغنية؟</button>
@@ -748,11 +751,11 @@ function renderView() {
       <div class="page-head"><h1>الإعدادات والنسخ الاحتياطي</h1></div>
       <div class="setting-row"><span>المظهر</span><select id="set-theme"><option value="dark" ${db.kv.theme === "dark" ? "selected" : ""}>داكن</option><option value="amoled" ${db.kv.theme === "amoled" ? "selected" : ""}>AMOLED أسود</option><option value="light" ${db.kv.theme === "light" ? "selected" : ""}>فاتح</option></select></div>
       <div class="setting-row"><span>اللون الرئيسي</span><div class="swatch-row">${["#8b5cf6","#ec4899","#ef4444","#f59e0b","#10b981","#06b6d4"].map((c) => `<button class="swatch${(db.kv.accent || "#8b5cf6") === c ? " on" : ""}" data-accent="${c}" style="background:${c}"></button>`).join("")}</div></div>
-      <div class="setting-row"><span>اللغة</span><select id="set-lang"><option value="ar" ${db.kv.lang === "ar" ? "selected" : ""}>العربية (RTL)</option><option value="en" ${db.kv.lang === "en" ? "selected" : ""}>English</option></select></div>
-      <div class="setting-row"><span>تصدير بياناتك (JSON)</span><button id="btn-export" class="btn-primary">تصدير</button></div>
+      <div class="setting-row"><span>اللغة</span><select id="set-lang"><option value="ar" ${db.kv.lang === "ar" ? "selected" : ""}>العربية</option><option value="en" ${db.kv.lang === "en" ? "selected" : ""}>English</option></select></div>
+      <div class="setting-row"><span>تصدير البيانات</span><button id="btn-export" class="btn-primary">تصدير</button></div>
       <div class="setting-row"><span>استيراد نسخة احتياطية</span><label class="btn-secondary" style="cursor:pointer">استيراد<input id="btn-import" type="file" accept=".json" hidden /></label></div>
       <div class="setting-row"><span>تقرير خطأ للإرسال</span><button id="btn-crash" class="btn-secondary">عرض</button></div>
-      <div class="setting-row"><span>الإصدار</span><span class="sub" id="set-version">1.1.0</span></div>
+      <div class="setting-row"><span>الإصدار</span><span class="sub" id="set-version">1.1.1</span></div>
     `;
     const crashBtn = root.querySelector("#btn-crash");
     crashBtn.addEventListener("click", () => {
