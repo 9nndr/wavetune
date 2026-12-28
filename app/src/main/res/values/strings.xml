@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ويف تيون</string>
+    <string name="crash_title">توقف التطبيق فجأة</string>
+    <string name="crash_message">حدث خطأ في آخر تشغيل. يمكنك نسخ التقرير وإرساله لنا.</string>
+    <string name="crash_copy">نسخ التقرير</string>
+    <string name="crash_copied">تم نسخ التقرير</string>
+    <string name="crash_later">لاحقًا</string>
+</resources>
