@@ -11,6 +11,9 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 
 class WaveDbHelper(context: Context) : SQLiteOpenHelper(context, "wavetune.sqlite3", null, 1) {
@@ -34,9 +37,13 @@ class WaveDbHelper(context: Context) : SQLiteOpenHelper(context, "wavetune.sqlit
     }
 }
 
-class WaveBridge(private val db: WaveDbHelper) {
+class WaveBridge(private val activity: MainActivity, private val db: WaveDbHelper) {
     @JavascriptInterface fun kvGet(key: String): String? = db.kvGet(key)
     @JavascriptInterface fun kvSet(key: String, value: String) = db.kvSet(key, value)
+    @JavascriptInterface fun setAtHome(flag: Boolean) { activity.setShellAtHome(flag) }
+    @JavascriptInterface fun lastCrash(): String = WaveApp.readCrash(activity)
+    @JavascriptInterface fun copyText(text: String) { WaveApp.copy(activity, text) }
+    @JavascriptInterface fun appVersion(): String = BuildConfig.VERSION_NAME
 }
 
 class MainActivity : AppCompatActivity() {
@@ -55,10 +62,51 @@ class MainActivity : AppCompatActivity() {
             settings.allowFileAccessFromFileURLs = true
             webChromeClient = WebChromeClient()
             webViewClient = WebViewClient()
-            addJavascriptInterface(WaveBridge(db), "WaveAndroid")
+            addJavascriptInterface(WaveBridge(this@MainActivity, db), "WaveAndroid")
             loadUrl("file:///android_asset/www/index.html")
         }
         setContentView(webView)
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (shellAtHome) finish()
+                else webView.evaluateJavascript("window.waveHandleBack && window.waveHandleBack()", null)
+            }
+        })
+
+        promptLastCrashIfAny()
+    }
+
+    private var shellAtHome = true
+
+    fun setShellAtHome(flag: Boolean) {
+        shellAtHome = flag
+    }
+
+    private fun promptLastCrashIfAny() {
+        val crash = WaveApp.readCrash(this)
+        if (crash.isBlank()) return
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.crash_title))
+            .setMessage(getString(R.string.crash_message))
+            .setPositiveButton(getString(R.string.crash_copy)) { _, _ ->
+                WaveApp.copy(this, crash)
+                Toast.makeText(this, getString(R.string.crash_copied), Toast.LENGTH_SHORT).show()
+                WaveApp.clearCrash(this)
+            }
+            .setNegativeButton(getString(R.string.crash_later)) { _, _ -> }
+            .setCancelable(true)
+            .show()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        webView.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        webView.onResume()
     }
 
     override fun onDestroy() {

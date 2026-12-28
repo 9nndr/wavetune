@@ -16,6 +16,20 @@ let sleepTimer = null;
 let radioResults = [];
 let vizRaf = null;
 
+const ICONS = {
+  play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z"/></svg>',
+  pause: '<svg viewBox="0 0 24 24"><rect x="7.6" y="5.5" width="3.4" height="13" rx="1.2"/><rect x="13" y="5.5" width="3.4" height="13" rx="1.2"/></svg>',
+  heart: '<svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-9.3A4 4 0 0 1 12 8a4 4 0 0 1 7 2.7C19 15.6 12 20 12 20z"/></svg>',
+  heartFilled: '<svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-9.3A4 4 0 0 1 12 8a4 4 0 0 1 7 2.7C19 15.6 12 20 12 20z" fill="currentColor"/></svg>',
+  prev: '<svg viewBox="0 0 24 24"><path d="M18 6v12L8 12z"/><path d="M6 6v12"/></svg>',
+  next: '<svg viewBox="0 0 24 24"><path d="M6 6v12l10-6z"/><path d="M18 6v12"/></svg>',
+  repeat: '<svg viewBox="0 0 24 24"><path d="M4 12V9a3 3 0 0 1 3-3h11"/><path d="M15.5 3.5 18 6l-2.5 2.5"/><path d="M20 12v3a3 3 0 0 1-3 3H6"/><path d="M8.5 20.5 6 18l2.5-2.5"/></svg>',
+  repeatOne: '<svg viewBox="0 0 24 24"><path d="M4 12V9a3 3 0 0 1 3-3h11"/><path d="M15.5 3.5 18 6l-2.5 2.5"/><path d="M20 12v3a3 3 0 0 1-3 3H6"/><path d="M8.5 20.5 6 18l2.5-2.5"/></svg>',
+};
+const setIcon = (el, name) => { if (el) el.innerHTML = ICONS[name] || ""; };
+
+const SOURCE_LABEL = { local: "محلي", radio: "راديو", stream: "بث", remote: "راديو" };
+
 const esc = (s = "") => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmtTime = (sec) => {
   if (!Number.isFinite(sec) || sec <= 0) return "0:00";
@@ -74,18 +88,22 @@ function syncPlayerUi() {
   document.getElementById("mini-cover").textContent = letter;
   document.getElementById("mini-title").textContent = tr.title;
   document.getElementById("mini-artist").textContent = tr.artist;
-  document.getElementById("mini-like").textContent = liked ? "♥" : "♡";
-  document.getElementById("mini-play").textContent = audio.paused ? "▶" : "❚❚";
+  setIcon(document.getElementById("mini-like"), liked ? "heartFilled" : "heart");
+  document.getElementById("mini-like").classList.toggle("liked", liked);
+  setIcon(document.getElementById("mini-play"), audio.paused ? "play" : "pause");
 
   document.getElementById("np-cover").textContent = letter;
   document.getElementById("np-title").textContent = tr.title;
   document.getElementById("np-artist").textContent = tr.artist;
-  document.getElementById("np-source").textContent = tr.source.toUpperCase();
-  document.getElementById("np-like").textContent = liked ? "♥" : "♡";
-  document.getElementById("np-play").textContent = audio.paused ? "▶" : "❚❚";
+  document.getElementById("np-source").textContent = SOURCE_LABEL[tr.source] || "بث";
+  setIcon(document.getElementById("np-like"), liked ? "heartFilled" : "heart");
+  document.getElementById("np-like").classList.toggle("liked", liked);
+  setIcon(document.getElementById("np-play"), audio.paused ? "play" : "pause");
   document.getElementById("np-shuffle").classList.toggle("active", shuffle);
-  document.getElementById("np-repeat").classList.toggle("active", repeat !== "off");
-  document.getElementById("np-repeat").textContent = repeat === "one" ? "↻1" : "↻";
+  const rep = document.getElementById("np-repeat");
+  rep.classList.toggle("active", repeat !== "off");
+  setIcon(rep, repeat === "one" ? "repeatOne" : "repeat");
+  rep.classList.toggle("repeat-one", repeat === "one");
 }
 
 async function playTrack(trackOrId, addToHistory = true) {
@@ -106,7 +124,7 @@ async function playTrack(trackOrId, addToHistory = true) {
   try {
     await audio.play();
   } catch (e) {
-    toast("تعذر تشغيل البث مباشرة — جرّب ملفًا صوتيًا محليًا أو محطة أخرى");
+    toast("تعذّر تشغيل البث — جرّب ملفًا من جهازك أو محطة أخرى");
   }
 
   if (addToHistory) {
@@ -177,12 +195,12 @@ function openModal(title, html, onMount) {
 
 function openSignalPath() {
   const r = dsp.signalPathReport();
-  openModal("Signal Path — مسار الصوت", `
-    <div class="setting-row"><span>Sample Rate</span><b>${esc(r.sampleRate)}</b></div>
-    <div class="setting-row"><span>Engine State</span><b>${esc(r.state)}</b></div>
-    <div class="setting-row"><span>15-Band EQ Preset</span><b>${esc(r.eqPreset)} (${r.bandsActive} active)</b></div>
-    <div class="setting-row"><span>Spatial Mode</span><b>${esc(r.spatial.toUpperCase())}</b></div>
-    <div class="setting-row"><span>Remix / Speed</span><b>${esc(r.remix)} (${esc(r.speed)})</b></div>
+  openModal("مسار الصوت", `
+    <div class="setting-row"><span>معدل العينة</span><b>${esc(r.sampleRate)}</b></div>
+    <div class="setting-row"><span>حالة المحرك</span><b>${esc(r.state)}</b></div>
+    <div class="setting-row"><span>معادل 15 تردد</span><b>${esc(r.eqPreset)} (${r.bandsActive} active)</b></div>
+    <div class="setting-row"><span>الوضع المكاني</span><b>${esc(r.spatial.toUpperCase())}</b></div>
+    <div class="setting-row"><span>السرعة والتأثير</span><b>${esc(r.remix)} (${esc(r.speed)})</b></div>
   `);
 }
 
@@ -231,9 +249,9 @@ function renderTrackRow(tr) {
       <div class="cover-box sm">${esc((tr.title[0] || "W").toUpperCase())}</div>
       <div class="meta">
         <div class="title">${esc(tr.title)}</div>
-        <div class="sub">${esc(tr.artist)} · ${esc(tr.source)}</div>
+        <div class="sub">${esc(tr.artist)} · ${esc(SOURCE_LABEL[tr.source] || tr.source)}</div>
       </div>
-      <button class="icon-btn" data-like="${esc(tr.id)}">${liked ? "♥" : "♡"}</button>
+      <button class="icon-btn ${liked ? "liked" : ""}" data-like="${esc(tr.id)}">${liked ? ICONS.heartFilled : ICONS.heart}</button>
     </div>
   `;
 }
@@ -249,7 +267,9 @@ function wireTrackRows(container) {
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
       toggleLike(btn.dataset.like);
-      btn.textContent = db.likes.includes(btn.dataset.like) ? "♥" : "♡";
+      const on = db.likes.includes(btn.dataset.like);
+      btn.innerHTML = on ? ICONS.heartFilled : ICONS.heart;
+      btn.classList.toggle("liked", on);
     });
   });
 }
@@ -287,16 +307,16 @@ function renderDspPanel(container) {
         </div>
       `).join("")}
     </div>
-    <div class="section-title">الصوت المكاني (Spatial Audio)</div>
+    <div class="section-title">الصوت المكاني</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
-      ${[["off", "عادي"], ["8d", "8D Audio"], ["3d", "3D Sound"]].map(([m, label]) => `<button class="chip-btn ${dsp.spatialMode === m ? "btn-primary" : ""}" data-spatial="${m}">${label}</button>`).join("")}
+      ${[["off", "عادي"], ["8d", "دوران 8D"], ["3d", "مجسم 3D"]].map(([m, label]) => `<button class="chip-btn ${dsp.spatialMode === m ? "btn-primary" : ""}" data-spatial="${m}">${label}</button>`).join("")}
     </div>
-    <div class="section-title">Remix / Speed</div>
+    <div class="section-title">السرعة والتأثير</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
-      ${[["normal", "1.0x عادي"], ["slowed", "Slowed + Reverb"], ["nightcore", "Nightcore 1.25x"]].map(([m, label]) => `<button class="chip-btn ${dsp.remixMode === m ? "btn-primary" : ""}" data-remix="${m}">${label}</button>`).join("")}
+      ${[["normal", "عادي"], ["slowed", "مبطّأ + صدى"], ["nightcore", "سريع ١.٢٥×"]].map(([m, label]) => `<button class="chip-btn ${dsp.remixMode === m ? "btn-primary" : ""}" data-remix="${m}">${label}</button>`).join("")}
     </div>
     <div class="setting-row" style="margin-top:14px">
-      <span>Stereo Balance</span>
+      <span>التوازن بين السماعتين</span>
       <input id="dsp-bal" type="range" min="-1" max="1" step="0.05" value="${dsp.balance}" />
     </div>
   `;
@@ -340,7 +360,7 @@ async function searchRadio(query = "chill") {
       id: `rb-${s.stationuuid}`,
       title: s.name.trim(),
       artist: `${s.country || "Global"} · ${s.bitrate || 128} kbps`,
-      album: "Radio Browser",
+      album: "الراديو المباشر",
       url: s.url_resolved,
       source: "radio",
       duration: 0,
@@ -353,6 +373,7 @@ async function searchRadio(query = "chill") {
 }
 
 function renderView() {
+  store.setAtHome(view === "home");
   const root = document.getElementById("view-root");
   document.querySelectorAll(".nav-item, .bnav").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
 
@@ -368,7 +389,7 @@ function renderView() {
       <div class="mood-row">
         ${["Chill", "Focus", "Ambient", "Arabic", "Electronic", "Lo-Fi"].map((m) => `<button class="chip-btn" data-mood="${m}">${m}</button>`).join("")}
       </div>
-      <div class="section-title">Daily Mixes / قوائمك</div>
+      <div class="section-title">قوائمك اليومية</div>
       <div class="card-grid">
         ${db.playlists.map((pl) => `
           <div class="media-card" data-pl="${esc(pl.id)}">
@@ -468,7 +489,7 @@ function renderView() {
   }
 
   if (view === "dsp") {
-    root.innerHTML = `<div class="page-head"><h1>الصوت والمعادل 15-Band ISO</h1><button id="btn-sig" class="btn-secondary">Signal Path</button></div><div id="dsp-host"></div>`;
+    root.innerHTML = `<div class="page-head"><h1>الصوت والمعادل 15-Band ISO</h1><button id="btn-sig" class="btn-secondary">مسار الصوت</button></div><div id="dsp-host"></div>`;
     root.querySelector("#btn-sig").addEventListener("click", openSignalPath);
     renderDspPanel(root.querySelector("#dsp-host"));
     return;
@@ -493,17 +514,39 @@ function renderView() {
   }
 
   if (view === "settings") {
+    const accents = ["#8b5cf6", "#22d3ee", "#10b981", "#f59e0b", "#ef4444", "#ec4899"];
+    const sel = (id, opts, cur) => `
+      <div class="select-wrap">
+        <select id="${id}">
+          ${opts.map(([v, l]) => `<option value="${v}" ${v === cur ? "selected" : ""}>${l}</option>`).join("")}
+        </select>
+      </div>`;
     root.innerHTML = `
       <div class="page-head"><h1>الإعدادات والنسخ الاحتياطي</h1></div>
-      <div class="setting-row"><span>المظهر</span><select id="set-theme"><option value="dark" ${db.kv.theme === "dark" ? "selected" : ""}>داكن</option><option value="amoled" ${db.kv.theme === "amoled" ? "selected" : ""}>AMOLED أسود</option><option value="light" ${db.kv.theme === "light" ? "selected" : ""}>فاتح</option></select></div>
-      <div class="setting-row"><span>اللون الرئيسي</span><input id="set-accent" type="color" value="${esc(db.kv.accent || "#8b5cf6")}" /></div>
-      <div class="setting-row"><span>اللغة</span><select id="set-lang"><option value="ar" ${db.kv.lang === "ar" ? "selected" : ""}>العربية (RTL)</option><option value="en" ${db.kv.lang === "en" ? "selected" : ""}>English</option></select></div>
+      <div class="setting-row"><span>المظهر</span>
+        ${sel("set-theme", [["dark", "داكن"], ["amoled", "أسود AMOLED"], ["light", "فاتح"]], db.kv.theme)}
+      </div>
+      <div class="setting-row col"><span>اللون الرئيسي</span>
+        <div class="swatches">
+          ${accents.map((c) => `<button class="swatch ${c === (db.kv.accent || "#8b5cf6") ? "active" : ""}" data-color="${c}" style="background:${c}" aria-label="${c}"></button>`).join("")}
+        </div>
+      </div>
+      <div class="setting-row"><span>اللغة</span>
+        ${sel("set-lang", [["ar", "العربية"], ["en", "الإنجليزية"]], db.kv.lang)}
+      </div>
       <div class="setting-row"><span>تصدير بياناتك (JSON)</span><button id="btn-export" class="btn-primary">تصدير</button></div>
       <div class="setting-row"><span>استيراد نسخة احتياطية</span><label class="btn-secondary" style="cursor:pointer">استيراد<input id="btn-import" type="file" accept=".json" hidden /></label></div>
+      <div class="setting-row"><span>تقرير خطأ للإرسال</span><button id="btn-crash" class="btn-secondary">عرض</button></div>
+      <div class="setting-row"><span>الإصدار</span><span class="sub">${esc(store.appVersion())}</span></div>
     `;
     root.querySelector("#set-theme").addEventListener("change", (e) => { db.kv.theme = e.target.value; saveDb(); applyTheme(); });
-    root.querySelector("#set-accent").addEventListener("change", (e) => { db.kv.accent = e.target.value; saveDb(); applyTheme(); });
     root.querySelector("#set-lang").addEventListener("change", (e) => { db.kv.lang = e.target.value; saveDb(); applyTheme(); });
+    root.querySelectorAll(".swatch").forEach((btn) => btn.addEventListener("click", () => {
+      db.kv.accent = btn.dataset.color;
+      saveDb();
+      applyTheme();
+      root.querySelectorAll(".swatch").forEach((el) => el.classList.toggle("active", el === btn));
+    }));
     root.querySelector("#btn-export").addEventListener("click", () => {
       const blob = new Blob([store.exportJson()], { type: "application/json" });
       const a = document.createElement("a");
@@ -518,13 +561,45 @@ function renderView() {
         db = store.importJson(await file.text());
         applyTheme();
         renderView();
-        toast("تم استيراد النسخة الاحتياطية بنجاح");
+        toast("تم استيراد النسخة الاحتياطية");
       } catch (_) {
         toast("ملف النسخة غير صالح");
       }
     });
+    root.querySelector("#btn-crash").addEventListener("click", () => {
+      const text = store.lastCrash();
+      if (!text) {
+        openModal("تقرير الخطأ", '<div class="sub" style="padding:8px 0">مفيش أخطاء مسجلة.</div>');
+        return;
+      }
+      openModal("تقرير الخطأ", `
+        <div class="sub" style="margin-bottom:10px">انسخ النص ده وابعتهولنا عشان نعرف المشكلة فين.</div>
+        <pre class="crash-box">${esc(text)}</pre>
+        <button id="crash-copy" class="btn-primary" style="width:100%;margin-top:10px">نسخ التقرير</button>
+      `, (body) => {
+        body.querySelector("#crash-copy").addEventListener("click", () => {
+          store.copyText(text);
+          toast("تم نسخ التقرير");
+        });
+      });
+    });
   }
 }
+
+window.waveHandleBack = () => {
+  if (!document.getElementById("modal-root").classList.contains("hidden")) {
+    document.getElementById("modal-root").classList.add("hidden");
+    return;
+  }
+  if (!document.getElementById("now-playing").classList.contains("hidden")) {
+    document.getElementById("now-playing").classList.add("hidden");
+    return;
+  }
+  if (view !== "home") {
+    view = "home";
+    renderView();
+  }
+};
 
 function wireShell() {
   document.querySelectorAll(".nav-item, .bnav").forEach((btn) => {
@@ -535,7 +610,7 @@ function wireShell() {
     files.forEach((f) => {
       const url = URL.createObjectURL(f);
       const id = `local-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-      db.tracks.unshift({ id, title: f.name.replace(/\.[^.]+$/, ""), artist: "Local File", album: "Device", url, source: "local", duration: 0, lrc: "" });
+      db.tracks.unshift({ id, title: f.name.replace(/\.[^.]+$/, ""), artist: "ملف محلي", album: "من الجهاز", url, source: "local", duration: 0, lrc: "" });
       queue.unshift(id);
     });
     if (files.length) {

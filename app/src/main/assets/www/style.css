@@ -365,3 +365,105 @@ html, body {
   .bnav.active { color: var(--accent); }
   .np-body { grid-template-columns: 1fr; }
 }
+
+/* --- أيقونات SVG بدل الرموز --- */
+svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  display: block;
+}
+.icon-btn svg { width: 22px; height: 22px; }
+.nav-item svg, .bnav svg { width: 19px; height: 19px; }
+.chip-btn svg { width: 16px; height: 16px; }
+.full-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.play-btn svg { width: 24px; height: 24px; fill: currentColor; stroke: none; }
+.play-btn.lg svg { width: 30px; height: 30px; }
+.icon-btn.big svg { width: 26px; height: 26px; }
+.icon-btn.liked svg { fill: #ef4444; stroke: #ef4444; }
+.repeat-one::after {
+  content: "1";
+  font-size: 9px;
+  font-weight: 800;
+  margin-inline-start: -14px;
+  margin-top: 12px;
+  color: var(--accent);
+}
+/* --- عناصر تحكم مطابقة للثيم (بدون صناديق بيضاء) --- */
+.setting-row.col {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+.select-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.select-wrap select {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 38px;
+  min-width: 130px;
+  padding: 0 34px 0 14px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  outline: none;
+}
+html[dir="rtl"] .select-wrap select {
+  padding: 0 14px 0 34px;
+}
+.select-wrap::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: 14px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-right: 1.8px solid var(--muted);
+  border-bottom: 1.8px solid var(--muted);
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+}
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.swatch {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  box-shadow: 0 0 0 1px var(--border) inset;
+  padding: 0;
+}
+.swatch.active {
+  border-color: var(--text);
+  transform: scale(1.06);
+}
+.crash-box {
+  margin: 0;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 11.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 42vh;
+  overflow: auto;
+  text-align: left;
+  direction: ltr;
+}

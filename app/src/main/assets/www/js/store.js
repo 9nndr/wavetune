@@ -96,6 +96,23 @@ export const store = {
   exportJson() {
     return JSON.stringify(readAll(), null, 2);
   },
+  setAtHome(flag) {
+    const a = nativeAndroid();
+    if (a && a.setAtHome) a.setAtHome(Boolean(flag));
+  },
+  lastCrash() {
+    const a = nativeAndroid();
+    return a && a.lastCrash ? (a.lastCrash() || "") : "";
+  },
+  copyText(text) {
+    const a = nativeAndroid();
+    if (a && a.copyText) return a.copyText(String(text));
+    try { navigator.clipboard?.writeText(String(text)); } catch (_) {}
+  },
+  appVersion() {
+    const a = nativeAndroid();
+    return a && a.appVersion ? (a.appVersion() || "1.0.0") : "1.0.0";
+  },
   importJson(raw) {
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object" || !parsed.kv) {
