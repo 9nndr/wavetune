@@ -248,7 +248,7 @@ function renderTrackRow(tr) {
       <div class="cover-box sm">${esc((tr.title[0] || "W").toUpperCase())}</div>
       <div class="meta">
         <div class="title">${esc(tr.title)}</div>
-        <div class="sub">${esc(tr.artist)} · ${esc(tr.source)}</div>
+        <div class="sub">${esc(tr.artist)} · ${SOURCE_LABEL[tr.source] || "محلي"}</div>
       </div>
       <button class="icon-btn" data-like="${esc(tr.id)}">${ico(liked ? "heart-fill" : "heart")}</button>
     </div>
@@ -610,7 +610,7 @@ function renderView() {
       <div class="mood-row">
         ${["Chill", "Focus", "Ambient", "Arabic", "Electronic", "Lo-Fi"].map((m) => `<button class="chip-btn" data-mood="${m}">${m}</button>`).join("")}
       </div>
-      <div class="section-title">Daily Mixes / قوائمك</div>
+      <div class="section-title">قوائمك اليومية</div>
       <div class="card-grid">
         ${db.playlists.map((pl) => `
           <div class="media-card" data-pl="${esc(pl.id)}">
@@ -745,13 +745,31 @@ function renderView() {
     root.innerHTML = `
       <div class="page-head"><h1>الإعدادات والنسخ الاحتياطي</h1></div>
       <div class="setting-row"><span>المظهر</span><select id="set-theme"><option value="dark" ${db.kv.theme === "dark" ? "selected" : ""}>داكن</option><option value="amoled" ${db.kv.theme === "amoled" ? "selected" : ""}>AMOLED أسود</option><option value="light" ${db.kv.theme === "light" ? "selected" : ""}>فاتح</option></select></div>
-      <div class="setting-row"><span>اللون الرئيسي</span><input id="set-accent" type="color" value="${esc(db.kv.accent || "#8b5cf6")}" /></div>
+      <div class="setting-row"><span>اللون الرئيسي</span><div class="swatch-row">${["#8b5cf6","#ec4899","#ef4444","#f59e0b","#10b981","#06b6d4"].map((c) => `<button class="swatch${(db.kv.accent || "#8b5cf6") === c ? " on" : ""}" data-accent="${c}" style="background:${c}"></button>`).join("")}</div></div>
       <div class="setting-row"><span>اللغة</span><select id="set-lang"><option value="ar" ${db.kv.lang === "ar" ? "selected" : ""}>العربية (RTL)</option><option value="en" ${db.kv.lang === "en" ? "selected" : ""}>English</option></select></div>
       <div class="setting-row"><span>تصدير بياناتك (JSON)</span><button id="btn-export" class="btn-primary">تصدير</button></div>
       <div class="setting-row"><span>استيراد نسخة احتياطية</span><label class="btn-secondary" style="cursor:pointer">استيراد<input id="btn-import" type="file" accept=".json" hidden /></label></div>
+      <div class="setting-row"><span>تقرير خطأ للإرسال</span><button id="btn-crash" class="btn-secondary">عرض</button></div>
+      <div class="setting-row"><span>الإصدار</span><span class="sub" id="set-version">1.1.0</span></div>
     `;
+    const crashBtn = root.querySelector("#btn-crash");
+    crashBtn.addEventListener("click", () => {
+      const text = (window.WaveAndroid && WaveAndroid.lastCrash && WaveAndroid.lastCrash()) || "";
+      openModal("تقرير آخر خطأ", text
+        ? `<pre class="crash-pre">${esc(text)}</pre><button id="crash-copy" class="btn-primary full-btn" style="margin-top:12px">نسخ التقرير</button>`
+        : `<p class="sub">لا يوجد خطأ مسجّل. التطبيق يعمل بشكل سليم.</p>`, (body) => {
+        const btn = body.querySelector("#crash-copy");
+        if (btn) btn.addEventListener("click", () => { WaveAndroid.copyText(text); toast("تم نسخ التقرير"); });
+      });
+    });
+    if (window.WaveAndroid && WaveAndroid.appVersion) {
+      root.querySelector("#set-version").textContent = WaveAndroid.appVersion();
+    }
     root.querySelector("#set-theme").addEventListener("change", (e) => { db.kv.theme = e.target.value; saveDb(); applyTheme(); });
-    root.querySelector("#set-accent").addEventListener("change", (e) => { db.kv.accent = e.target.value; saveDb(); applyTheme(); });
+    root.querySelectorAll("[data-accent]").forEach((btn) => btn.addEventListener("click", () => {
+      db.kv.accent = btn.dataset.accent; saveDb(); applyTheme();
+      root.querySelectorAll(".swatch").forEach((b) => b.classList.toggle("on", b === btn));
+    }));
     root.querySelector("#set-lang").addEventListener("change", (e) => { db.kv.lang = e.target.value; saveDb(); applyTheme(); });
     root.querySelector("#btn-export").addEventListener("click", () => {
       const blob = new Blob([store.exportJson()], { type: "application/json" });

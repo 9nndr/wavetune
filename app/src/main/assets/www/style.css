@@ -458,3 +458,28 @@ input[type="checkbox"]::after {
 }
 input[type="checkbox"]:checked { background: var(--accent-soft); border-color: var(--accent); }
 input[type="checkbox"]:checked::after { transform: translateX(-20px); background: var(--accent); }
+
+/* --- عيّنات اللون وتقرير الخطأ --- */
+.swatch-row { display: flex; gap: 8px; align-items: center; }
+.swatch {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  padding: 0;
+}
+.swatch.on { border-color: var(--text); }
+.crash-pre {
+  max-height: 240px;
+  overflow: auto;
+  background: var(--elevated);
+  border-radius: 12px;
+  padding: 12px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  direction: ltr;
+  text-align: left;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
