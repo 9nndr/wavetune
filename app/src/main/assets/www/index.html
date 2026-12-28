@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>WaveTune</title>
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app" class="shell">
+    <!-- Adaptive Sidebar (PC) / Bottom Nav (Android) -->
+    <aside class="sidebar">
+      <div class="brand">
+        <img src="assets/icon.svg" width="28" height="28" alt="WaveTune" />
+        <span>WaveTune</span>
+      </div>
+      <nav class="nav-list">
+        <button class="nav-item active" data-view="home">⌂ <span data-i18n="home">الرئيسية</span></button>
+        <button class="nav-item" data-view="search">⌕ <span data-i18n="search">بحث</span></button>
+        <button class="nav-item" data-view="radio">◉ <span data-i18n="radio">الراديو</span></button>
+        <button class="nav-item" data-view="library">♫ <span data-i18n="library">المكتبة</span></button>
+        <button class="nav-item" data-view="dsp">🎚 <span data-i18n="sound">الصوت وEQ</span></button>
+        <button class="nav-item" data-view="stats">✦ <span data-i18n="wrapped">ملخصك</span></button>
+        <button class="nav-item" data-view="settings">⚙ <span data-i18n="settings">الإعدادات</span></button>
+      </nav>
+      <div class="sidebar-actions">
+        <label class="btn-primary full-btn" style="text-align:center;cursor:pointer">
+          ＋ <span data-i18n="importAudio">استيراد صوت</span>
+          <input id="file-import" type="file" accept="audio/*" multiple hidden />
+        </label>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main id="view-root" class="view-root"></main>
+
+    <!-- Mini Player Bar -->
+    <footer id="mini-player" class="mini-player">
+      <div class="mini-track" id="open-now-playing">
+        <div id="mini-cover" class="cover-box sm">W</div>
+        <div class="meta">
+          <div id="mini-title" class="title">WaveTune</div>
+          <div id="mini-artist" class="sub">اختر أغنية أو محطة راديو</div>
+        </div>
+      </div>
+      <div class="mini-controls">
+        <button id="mini-like" class="icon-btn" title="Like">♡</button>
+        <button id="mini-prev" class="icon-btn" title="Previous">⏮</button>
+        <button id="mini-play" class="play-btn" title="Play/Pause">▶</button>
+        <button id="mini-next" class="icon-btn" title="Next">⏭</button>
+      </div>
+      <div class="mini-progress-wrap">
+        <div id="mini-progress" class="mini-progress"></div>
+      </div>
+    </footer>
+
+    <!-- Mobile Bottom Nav -->
+    <nav class="bottom-nav">
+      <button class="bnav active" data-view="home">⌂<span>الرئيسية</span></button>
+      <button class="bnav" data-view="search">⌕<span>بحث</span></button>
+      <button class="bnav" data-view="radio">◉<span>راديو</span></button>
+      <button class="bnav" data-view="library">♫<span>المكتبة</span></button>
+      <button class="bnav" data-view="dsp">🎚<span>الصوت</span></button>
+    </nav>
+
+    <!-- Full-Screen Now Playing Sheet -->
+    <div id="now-playing" class="now-playing hidden">
+      <header class="np-header">
+        <button id="np-close" class="icon-btn">⌄</button>
+        <div class="np-badge" id="np-source">Local / Stream</div>
+        <button id="np-signal" class="icon-btn" title="Signal Path">ℹ</button>
+      </header>
+
+      <div class="np-body">
+        <div class="np-art-col">
+          <div id="np-cover" class="cover-box lg">W</div>
+          <canvas id="visualizer" width="320" height="56"></canvas>
+          <div class="np-info">
+            <div>
+              <h2 id="np-title">WaveTune</h2>
+              <p id="np-artist" class="sub">جاهز للتشغيل</p>
+            </div>
+            <button id="np-like" class="icon-btn big">♡</button>
+          </div>
+          <div class="scrubber-wrap">
+            <input id="np-seek" type="range" min="0" max="100" value="0" />
+            <div class="time-row"><span id="np-cur">0:00</span><span id="np-dur">0:00</span></div>
+          </div>
+          <div class="np-controls">
+            <button id="np-shuffle" class="icon-btn">⇄</button>
+            <button id="np-prev" class="icon-btn big">⏮</button>
+            <button id="np-play" class="play-btn lg">▶</button>
+            <button id="np-next" class="icon-btn big">⏭</button>
+            <button id="np-repeat" class="icon-btn">↻</button>
+          </div>
+          <div class="np-tools">
+            <button id="np-sleep" class="chip-btn">⏱ <span id="sleep-label">مؤقت النوم</span></button>
+            <button id="np-mode-lyrics" class="chip-btn">❝ الكلمات</button>
+            <button id="np-mode-queue" class="chip-btn">☰ القائمة</button>
+            <button id="np-mode-dsp" class="chip-btn">🎚 الصوت</button>
+          </div>
+        </div>
+        <div class="np-side-col">
+          <div id="np-side-panel" class="np-side-panel"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Dialog (Signal Path / Sleep Timer / New Playlist) -->
+    <div id="modal-root" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3 id="modal-title"></h3>
+          <button id="modal-close" class="icon-btn">✕</button>
+        </div>
+        <div id="modal-body"></div>
+      </div>
+    </div>
+
+    <div id="toast-root" class="toast-root"></div>
+    <audio id="audio-el" crossorigin="anonymous" preload="metadata"></audio>
+  </div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
