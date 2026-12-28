@@ -28,6 +28,7 @@ const ICONS = {
 };
 const setIcon = (el, name) => { if (el) el.innerHTML = ICONS[name] || ""; };
 
+const PRESET_LABEL = { flat: "مسطّح", bass: "باس", vocal: "غناء", rock: "روك", electronic: "إلكتروني", clarity: "نقاء" };
 const SOURCE_LABEL = { local: "محلي", radio: "راديو", stream: "بث", remote: "راديو" };
 
 const esc = (s = "") => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -297,7 +298,7 @@ function renderNpSide() {
 function renderDspPanel(container) {
   container.innerHTML = `
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">
-      ${Object.keys(EQ_PRESETS).map((p) => `<button class="chip-btn" data-preset="${p}">${p.toUpperCase()}</button>`).join("")}
+      ${Object.keys(EQ_PRESETS).map((p) => `<button class="chip-btn" data-preset="${p}">${PRESET_LABEL[p] || p}</button>`).join("")}
     </div>
     <div class="eq-grid">
       ${ISO_BANDS.map((f, i) => `
@@ -489,7 +490,7 @@ function renderView() {
   }
 
   if (view === "dsp") {
-    root.innerHTML = `<div class="page-head"><h1>الصوت والمعادل 15-Band ISO</h1><button id="btn-sig" class="btn-secondary">مسار الصوت</button></div><div id="dsp-host"></div>`;
+    root.innerHTML = `<div class="page-head"><h1>الصوت والمعادل — 15 تردد</h1><button id="btn-sig" class="btn-secondary">مسار الصوت</button></div><div id="dsp-host"></div>`;
     root.querySelector("#btn-sig").addEventListener("click", openSignalPath);
     renderDspPanel(root.querySelector("#dsp-host"));
     return;
