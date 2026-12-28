@@ -23,7 +23,7 @@ function defaultState() {
         url: "https://ice1.somafm.com/groovesalad-128-mp3",
         source: "radio",
         duration: 0,
-        lrc: "[00:00.00]♪ Groove Salad Live Stream\n[00:12.00]اضغط زر الصوت لتفعيل معادل 15 تردد\n[00:25.00]جرّب وضع 8D أو 3D مع السماعات\n[00:40.00]يمكنك أيضًا استيراد ملفات MP3 / FLAC من جهازك",
+        lrc: "[00:00.00]Groove Salad Live Stream\n[00:12.00]اضغط زر الصوت لتفعيل معادل 15 تردد\n[00:25.00]جرّب وضع 8D أو 3D مع السماعات\n[00:40.00]يمكنك أيضًا استيراد ملفات MP3 / FLAC من جهازك",
       },
       {
         id: "radio-2",
@@ -33,7 +33,7 @@ function defaultState() {
         url: "https://ice1.somafm.com/dronezone-128-mp3",
         source: "radio",
         duration: 0,
-        lrc: "[00:00.00]♪ Drone Zone Atmospheric Stream\n[00:15.00]بث مباشر بدون إعلانات\n[00:30.00]يدعم مؤقت النوم مع خفض تدريجي للصوت",
+        lrc: "[00:00.00]Drone Zone Atmospheric Stream\n[00:15.00]بث مباشر بدون إعلانات\n[00:30.00]يدعم مؤقت النوم مع خفض تدريجي للصوت",
       },
       {
         id: "radio-3",
@@ -43,7 +43,7 @@ function defaultState() {
         url: "https://ice1.somafm.com/lush-128-mp3",
         source: "radio",
         duration: 0,
-        lrc: "[00:00.00]♪ Lush Live Stream\n[00:20.00]متوافق مع جميع ميزات WaveTune",
+        lrc: "[00:00.00]Lush Live Stream\n[00:20.00]متوافق مع جميع ميزات WaveTune",
       },
     ],
     playlists: [

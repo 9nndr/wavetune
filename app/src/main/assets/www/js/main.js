@@ -76,18 +76,18 @@ function syncPlayerUi() {
   document.getElementById("mini-cover").textContent = letter;
   document.getElementById("mini-title").textContent = tr.title;
   document.getElementById("mini-artist").textContent = tr.artist;
-  document.getElementById("mini-like").textContent = liked ? "♥" : "♡";
-  document.getElementById("mini-play").textContent = audio.paused ? "▶" : "❚❚";
+  document.getElementById("mini-like").innerHTML = ico(liked ? "heart-fill" : "heart");
+  document.getElementById("mini-play").innerHTML = ico(audio.paused ? "play" : "pause");
 
   document.getElementById("np-cover").textContent = letter;
   document.getElementById("np-title").textContent = tr.title;
   document.getElementById("np-artist").textContent = tr.artist;
-  document.getElementById("np-source").textContent = tr.source.toUpperCase();
-  document.getElementById("np-like").textContent = liked ? "♥" : "♡";
-  document.getElementById("np-play").textContent = audio.paused ? "▶" : "❚❚";
+  document.getElementById("np-source").textContent = SOURCE_LABEL[tr.source] || "محلي";
+  document.getElementById("np-like").innerHTML = ico(liked ? "heart-fill" : "heart");
+  document.getElementById("np-play").innerHTML = ico(audio.paused ? "play" : "pause");
   document.getElementById("np-shuffle").classList.toggle("active", shuffle);
   document.getElementById("np-repeat").classList.toggle("active", repeat !== "off");
-  document.getElementById("np-repeat").textContent = repeat === "one" ? "↻1" : "↻";
+  document.getElementById("np-repeat").innerHTML = ico("repeat") + (repeat === "one" ? "1" : "");
 }
 
 async function playTrack(trackOrId, addToHistory = true) {
@@ -235,6 +235,12 @@ function openSleepTimer() {
   });
 }
 
+function ico(name, cls = "ico") {
+  return `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+}
+
+const SOURCE_LABEL = { local: "ملف محلي", radio: "راديو", youtube: "يوتيوب", stream: "بث", podcast: "بودكاست" };
+
 function renderTrackRow(tr) {
   const liked = db.likes.includes(tr.id);
   return `
@@ -244,7 +250,7 @@ function renderTrackRow(tr) {
         <div class="title">${esc(tr.title)}</div>
         <div class="sub">${esc(tr.artist)} · ${esc(tr.source)}</div>
       </div>
-      <button class="icon-btn" data-like="${esc(tr.id)}">${liked ? "♥" : "♡"}</button>
+      <button class="icon-btn" data-like="${esc(tr.id)}">${ico(liked ? "heart-fill" : "heart")}</button>
     </div>
   `;
 }
@@ -260,7 +266,7 @@ function wireTrackRows(container) {
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
       toggleLike(btn.dataset.like);
-      btn.textContent = db.likes.includes(btn.dataset.like) ? "♥" : "♡";
+      btn.innerHTML = ico(db.likes.includes(btn.dataset.like) ? "heart-fill" : "heart");
     });
   });
 }
@@ -392,7 +398,7 @@ async function searchRadio(query = "chill") {
       url: s.url_resolved,
       source: "radio",
       duration: 0,
-      lrc: `[00:00.00]◉ ${s.name.trim()}\n[00:15.00]بث مباشر عبر Radio Browser`,
+      lrc: `[00:00.00]${s.name.trim()}\n[00:15.00]بث مباشر عبر Radio Browser`,
     }));
   } catch (_) {
     radioResults = [];
@@ -401,10 +407,10 @@ async function searchRadio(query = "chill") {
 }
 
 function openSongRecognizeModal() {
-  openModal("What's this song? — التعرّف عبر الميكروفون", `
+  openModal("ما هذه الأغنية؟ — التعرّف عبر الميكروفون", `
     <p class="sub" style="margin-bottom:12px">يستخدم الميكروفون محليًا لقياس الإشارة الصوتية (بدون رفع تسجيلك).</p>
     <canvas id="mic-viz" width="360" height="72" style="width:100%;background:var(--elevated);border-radius:12px"></canvas>
-    <button id="mic-start" class="btn-primary full-btn" style="margin-top:12px">🎤 بدء الاستماع</button>
+    <button id="mic-start" class="btn-primary full-btn" style="margin-top:12px">${ico("mic")} بدء الاستماع</button>
   `, (body) => {
     body.querySelector("#mic-start").addEventListener("click", async () => {
       try {
@@ -506,7 +512,7 @@ function renderAddonsView(root) {
     <div>${addons.length ? addons.map((a, idx) => `<div class="setting-row"><span style="overflow:hidden;text-overflow:ellipsis">${esc(a.url)}</span><button class="btn-danger" data-adel="${idx}">حذف</button></div>`).join("") : `<p class="sub">أضف رابط Add-on متوافق (مثل AerTune) لتفعيل مصادر Lossless.</p>`}</div>
 
     <div class="section-title">SponsorBlock (تخطي المقاطع غير الموسيقية)</div>
-    <div class="setting-row"><span>تفعيل SponsorBlock</span><input id="opt-sb" type="checkbox" ${db.kv.sponsorBlock === "true" ? "checked" : ""} /></div>
+    <div class="setting-row"><span>تفعيل تخطي الفواصل (SponsorBlock)</span><input id="opt-sb" type="checkbox" ${db.kv.sponsorBlock === "true" ? "checked" : ""} /></div>
 
     <div class="section-title">خادم Subsonic / Navidrome / Airsonic</div>
     <div class="setting-row" style="flex-direction:column;align-items:stretch;gap:8px">
@@ -527,7 +533,7 @@ function renderAddonsView(root) {
     <div class="section-title">Scrobbling & تصفية المحتوى</div>
     <div class="setting-row"><span>ListenBrainz User Token</span><input id="lb-tok" class="input-box" style="margin:0;max-width:220px" value="${esc(db.kv.listenbrainz || "")}" /></div>
     <div class="setting-row"><span>Last.fm API Key</span><input id="lfm-key" class="input-box" style="margin:0;max-width:220px" value="${esc(db.kv.lastfmKey || "")}" /></div>
-    <div class="setting-row"><span>إخفاء المحتوى الفاضح (Hide Explicit)</span><input id="opt-exp" type="checkbox" ${db.kv.hideExplicit === "true" ? "checked" : ""} /></div>
+    <div class="setting-row"><span>إخفاء المحتوى الفاضح</span><input id="opt-exp" type="checkbox" ${db.kv.hideExplicit === "true" ? "checked" : ""} /></div>
   `;
 
   root.querySelector("#addon-form").addEventListener("submit", (e) => {
@@ -556,7 +562,7 @@ function renderAddonsView(root) {
     db.kv.subsonicUrl = u; db.kv.subsonicUser = user; db.kv.subsonicToken = tok; saveDb();
     try {
       const ok = await testSubsonicServer(u, user, tok, "wt");
-      toast(ok ? "تم الاتصال بخادم Subsonic بنجاح ✅" : "فشل المصادقة");
+      toast(ok ? "تم الاتصال بخادم Subsonic بنجاح" : "فشل المصادقة");
     } catch (_) {
       toast("تعذر الوصول إلى الخادم");
     }
@@ -597,7 +603,7 @@ function renderView() {
           <p class="sub">نسخة مبنية من الصفر بالكامل — صوت، EQ 15 تردد، 8D/3D، راديو مباشر، كلمات متزامنة</p>
         </div>
         <div style="display:flex;gap:8px">
-          <button id="home-mic" class="btn-secondary">🎤 ما هذه الأغنية؟</button>
+          <button id="home-mic" class="btn-secondary">${ico("mic")} ما هذه الأغنية؟</button>
           <button id="home-open-np" class="btn-primary">المشغل الكامل</button>
         </div>
       </div>
