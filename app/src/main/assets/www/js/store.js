@@ -96,23 +96,6 @@ export const store = {
   exportJson() {
     return JSON.stringify(readAll(), null, 2);
   },
-  setAtHome(flag) {
-    const a = nativeAndroid();
-    if (a && a.setAtHome) a.setAtHome(Boolean(flag));
-  },
-  lastCrash() {
-    const a = nativeAndroid();
-    return a && a.lastCrash ? (a.lastCrash() || "") : "";
-  },
-  copyText(text) {
-    const a = nativeAndroid();
-    if (a && a.copyText) return a.copyText(String(text));
-    try { navigator.clipboard?.writeText(String(text)); } catch (_) {}
-  },
-  appVersion() {
-    const a = nativeAndroid();
-    return a && a.appVersion ? (a.appVersion() || "1.0.0") : "1.0.0";
-  },
   importJson(raw) {
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object" || !parsed.kv) {
@@ -120,5 +103,32 @@ export const store = {
     }
     writeAll(parsed);
     return parsed;
+  },
+  // Native hooks (fetched via Gradle/Cargo at GitHub Actions compile time)
+  async streamSearch(query) {
+    const a = nativeAndroid();
+    if (a?.streamSearch) return JSON.parse(a.streamSearch(query) || "[]");
+    return [];
+  },
+  async streamResolve(pageUrl) {
+    const a = nativeAndroid();
+    if (a?.streamResolve) return a.streamResolve(pageUrl) || "";
+    return pageUrl;
+  },
+  downloadOffline(url, title) {
+    const a = nativeAndroid();
+    if (a?.downloadOffline) return Boolean(a.downloadOffline(url, title));
+    return false;
+  },
+  setRingtone(filePath) {
+    const a = nativeAndroid();
+    if (a?.setRingtone) return Boolean(a.setRingtone(filePath));
+    return false;
+  },
+  async fetchRemoteJson(url) {
+    const t = nativeTauri();
+    if (t) return JSON.parse(await t("fetch_remote_json", { url }));
+    const res = await fetch(url);
+    return res.json();
   },
 };

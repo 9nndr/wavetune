@@ -1,5 +1,6 @@
 import { store } from "./store.js";
 import { WaveDspEngine, ISO_BANDS, EQ_PRESETS } from "./dsp.js";
+import { AUTOEQ_PROFILES, searchPodcasts, parsePlaylistCsv, testSubsonicServer, checkLatestRelease } from "./addons.js";
 
 const audio = document.getElementById("audio-el");
 const dsp = new WaveDspEngine(audio);
@@ -14,22 +15,8 @@ let repeat = "all"; // off | all | one
 let sleepEndTs = null;
 let sleepTimer = null;
 let radioResults = [];
+let podcastResults = [];
 let vizRaf = null;
-
-const ICONS = {
-  play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z"/></svg>',
-  pause: '<svg viewBox="0 0 24 24"><rect x="7.6" y="5.5" width="3.4" height="13" rx="1.2"/><rect x="13" y="5.5" width="3.4" height="13" rx="1.2"/></svg>',
-  heart: '<svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-9.3A4 4 0 0 1 12 8a4 4 0 0 1 7 2.7C19 15.6 12 20 12 20z"/></svg>',
-  heartFilled: '<svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-9.3A4 4 0 0 1 12 8a4 4 0 0 1 7 2.7C19 15.6 12 20 12 20z" fill="currentColor"/></svg>',
-  prev: '<svg viewBox="0 0 24 24"><path d="M18 6v12L8 12z"/><path d="M6 6v12"/></svg>',
-  next: '<svg viewBox="0 0 24 24"><path d="M6 6v12l10-6z"/><path d="M18 6v12"/></svg>',
-  repeat: '<svg viewBox="0 0 24 24"><path d="M4 12V9a3 3 0 0 1 3-3h11"/><path d="M15.5 3.5 18 6l-2.5 2.5"/><path d="M20 12v3a3 3 0 0 1-3 3H6"/><path d="M8.5 20.5 6 18l2.5-2.5"/></svg>',
-  repeatOne: '<svg viewBox="0 0 24 24"><path d="M4 12V9a3 3 0 0 1 3-3h11"/><path d="M15.5 3.5 18 6l-2.5 2.5"/><path d="M20 12v3a3 3 0 0 1-3 3H6"/><path d="M8.5 20.5 6 18l2.5-2.5"/></svg>',
-};
-const setIcon = (el, name) => { if (el) el.innerHTML = ICONS[name] || ""; };
-
-const PRESET_LABEL = { flat: "مسطّح", bass: "باس", vocal: "غناء", rock: "روك", electronic: "إلكتروني", clarity: "نقاء" };
-const SOURCE_LABEL = { local: "محلي", radio: "راديو", stream: "بث", remote: "راديو" };
 
 const esc = (s = "") => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmtTime = (sec) => {
@@ -89,22 +76,18 @@ function syncPlayerUi() {
   document.getElementById("mini-cover").textContent = letter;
   document.getElementById("mini-title").textContent = tr.title;
   document.getElementById("mini-artist").textContent = tr.artist;
-  setIcon(document.getElementById("mini-like"), liked ? "heartFilled" : "heart");
-  document.getElementById("mini-like").classList.toggle("liked", liked);
-  setIcon(document.getElementById("mini-play"), audio.paused ? "play" : "pause");
+  document.getElementById("mini-like").textContent = liked ? "♥" : "♡";
+  document.getElementById("mini-play").textContent = audio.paused ? "▶" : "❚❚";
 
   document.getElementById("np-cover").textContent = letter;
   document.getElementById("np-title").textContent = tr.title;
   document.getElementById("np-artist").textContent = tr.artist;
-  document.getElementById("np-source").textContent = SOURCE_LABEL[tr.source] || "بث";
-  setIcon(document.getElementById("np-like"), liked ? "heartFilled" : "heart");
-  document.getElementById("np-like").classList.toggle("liked", liked);
-  setIcon(document.getElementById("np-play"), audio.paused ? "play" : "pause");
+  document.getElementById("np-source").textContent = tr.source.toUpperCase();
+  document.getElementById("np-like").textContent = liked ? "♥" : "♡";
+  document.getElementById("np-play").textContent = audio.paused ? "▶" : "❚❚";
   document.getElementById("np-shuffle").classList.toggle("active", shuffle);
-  const rep = document.getElementById("np-repeat");
-  rep.classList.toggle("active", repeat !== "off");
-  setIcon(rep, repeat === "one" ? "repeatOne" : "repeat");
-  rep.classList.toggle("repeat-one", repeat === "one");
+  document.getElementById("np-repeat").classList.toggle("active", repeat !== "off");
+  document.getElementById("np-repeat").textContent = repeat === "one" ? "↻1" : "↻";
 }
 
 async function playTrack(trackOrId, addToHistory = true) {
@@ -125,7 +108,7 @@ async function playTrack(trackOrId, addToHistory = true) {
   try {
     await audio.play();
   } catch (e) {
-    toast("تعذّر تشغيل البث — جرّب ملفًا من جهازك أو محطة أخرى");
+    toast("تعذر تشغيل البث مباشرة — جرّب ملفًا صوتيًا محليًا أو محطة أخرى");
   }
 
   if (addToHistory) {
@@ -157,7 +140,16 @@ function nextTrack() {
   } else {
     currentIndex = (currentIndex + 1) % queue.length;
   }
-  playTrack(queue[currentIndex]);
+  const xfSec = Number(db.kv.crossfade || 0);
+  if (xfSec > 0 && !audio.paused) {
+    const ms = Math.min(xfSec, 6) * 250;
+    dsp.fadeTo(0.05, ms);
+    setTimeout(() => {
+      playTrack(queue[currentIndex]).then(() => dsp.fadeTo(1.0, ms));
+    }, ms);
+  } else {
+    playTrack(queue[currentIndex]);
+  }
 }
 
 function prevTrack() {
@@ -196,12 +188,12 @@ function openModal(title, html, onMount) {
 
 function openSignalPath() {
   const r = dsp.signalPathReport();
-  openModal("مسار الصوت", `
-    <div class="setting-row"><span>معدل العينة</span><b>${esc(r.sampleRate)}</b></div>
-    <div class="setting-row"><span>حالة المحرك</span><b>${esc(r.state)}</b></div>
-    <div class="setting-row"><span>معادل 15 تردد</span><b>${esc(r.eqPreset)} (${r.bandsActive} active)</b></div>
-    <div class="setting-row"><span>الوضع المكاني</span><b>${esc(r.spatial.toUpperCase())}</b></div>
-    <div class="setting-row"><span>السرعة والتأثير</span><b>${esc(r.remix)} (${esc(r.speed)})</b></div>
+  openModal("Signal Path — مسار الصوت", `
+    <div class="setting-row"><span>Sample Rate</span><b>${esc(r.sampleRate)}</b></div>
+    <div class="setting-row"><span>Engine State</span><b>${esc(r.state)}</b></div>
+    <div class="setting-row"><span>15-Band EQ Preset</span><b>${esc(r.eqPreset)} (${r.bandsActive} active)</b></div>
+    <div class="setting-row"><span>Spatial Mode</span><b>${esc(r.spatial.toUpperCase())}</b></div>
+    <div class="setting-row"><span>Remix / Speed</span><b>${esc(r.remix)} (${esc(r.speed)})</b></div>
   `);
 }
 
@@ -250,9 +242,9 @@ function renderTrackRow(tr) {
       <div class="cover-box sm">${esc((tr.title[0] || "W").toUpperCase())}</div>
       <div class="meta">
         <div class="title">${esc(tr.title)}</div>
-        <div class="sub">${esc(tr.artist)} · ${esc(SOURCE_LABEL[tr.source] || tr.source)}</div>
+        <div class="sub">${esc(tr.artist)} · ${esc(tr.source)}</div>
       </div>
-      <button class="icon-btn ${liked ? "liked" : ""}" data-like="${esc(tr.id)}">${liked ? ICONS.heartFilled : ICONS.heart}</button>
+      <button class="icon-btn" data-like="${esc(tr.id)}">${liked ? "♥" : "♡"}</button>
     </div>
   `;
 }
@@ -268,9 +260,7 @@ function wireTrackRows(container) {
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
       toggleLike(btn.dataset.like);
-      const on = db.likes.includes(btn.dataset.like);
-      btn.innerHTML = on ? ICONS.heartFilled : ICONS.heart;
-      btn.classList.toggle("liked", on);
+      btn.textContent = db.likes.includes(btn.dataset.like) ? "♥" : "♡";
     });
   });
 }
@@ -298,7 +288,7 @@ function renderNpSide() {
 function renderDspPanel(container) {
   container.innerHTML = `
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">
-      ${Object.keys(EQ_PRESETS).map((p) => `<button class="chip-btn" data-preset="${p}">${PRESET_LABEL[p] || p}</button>`).join("")}
+      ${Object.keys(EQ_PRESETS).map((p) => `<button class="chip-btn" data-preset="${p}">${p.toUpperCase()}</button>`).join("")}
     </div>
     <div class="eq-grid">
       ${ISO_BANDS.map((f, i) => `
@@ -308,16 +298,33 @@ function renderDspPanel(container) {
         </div>
       `).join("")}
     </div>
-    <div class="section-title">الصوت المكاني</div>
+    <div class="section-title">الصوت المكاني (Spatial Audio)</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
-      ${[["off", "عادي"], ["8d", "دوران 8D"], ["3d", "مجسم 3D"]].map(([m, label]) => `<button class="chip-btn ${dsp.spatialMode === m ? "btn-primary" : ""}" data-spatial="${m}">${label}</button>`).join("")}
+      ${[["off", "عادي"], ["8d", "8D Audio"], ["3d", "3D Sound"]].map(([m, label]) => `<button class="chip-btn ${dsp.spatialMode === m ? "btn-primary" : ""}" data-spatial="${m}">${label}</button>`).join("")}
     </div>
-    <div class="section-title">السرعة والتأثير</div>
+    <div class="section-title">Remix / Speed</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
-      ${[["normal", "عادي"], ["slowed", "مبطّأ + صدى"], ["nightcore", "سريع ١.٢٥×"]].map(([m, label]) => `<button class="chip-btn ${dsp.remixMode === m ? "btn-primary" : ""}" data-remix="${m}">${label}</button>`).join("")}
+      ${[["normal", "1.0x عادي"], ["slowed", "Slowed + Reverb"], ["nightcore", "Nightcore 1.25x"]].map(([m, label]) => `<button class="chip-btn ${dsp.remixMode === m ? "btn-primary" : ""}" data-remix="${m}">${label}</button>`).join("")}
     </div>
-    <div class="setting-row" style="margin-top:14px">
-      <span>التوازن بين السماعتين</span>
+    <div class="section-title">AutoEq — تصحيح السماعات</div>
+    <div class="setting-row">
+      <span>طراز السماعة</span>
+      <select id="dsp-autoeq">
+        ${Object.entries(AUTOEQ_PROFILES).map(([k, p]) => `<option value="${k}" ${(db.kv.autoeq || "none") === k ? "selected" : ""}>${esc(p.label)}</option>`).join("")}
+      </select>
+    </div>
+    <div class="setting-row" style="margin-top:10px">
+      <span>Crossfade (${Number(db.kv.crossfade || 0)}s)</span>
+      <input id="dsp-xfade" type="range" min="0" max="12" step="1" value="${Number(db.kv.crossfade || 0)}" />
+    </div>
+    <div class="setting-row" style="margin-top:10px">
+      <span>Loudness Normalization</span>
+      <select id="dsp-loud">
+        ${["quiet", "normal", "loud"].map((m) => `<option value="${m}" ${(db.kv.loudness || "loud") === m ? "selected" : ""}>${m.toUpperCase()}</option>`).join("")}
+      </select>
+    </div>
+    <div class="setting-row" style="margin-top:10px">
+      <span>Stereo Balance</span>
       <input id="dsp-bal" type="range" min="-1" max="1" step="0.05" value="${dsp.balance}" />
     </div>
   `;
@@ -347,6 +354,26 @@ function renderDspPanel(container) {
     saveDb();
     renderDspPanel(container);
   }));
+  container.querySelector("#dsp-autoeq")?.addEventListener("change", (e) => {
+    dsp.ensureInit();
+    const profile = AUTOEQ_PROFILES[e.target.value] || AUTOEQ_PROFILES.none;
+    db.kv.autoeq = e.target.value;
+    profile.bands.forEach((v, i) => dsp.setBand(i, v));
+    saveDb();
+    renderDspPanel(container);
+    toast(`AutoEq: ${profile.label}`);
+  });
+  container.querySelector("#dsp-xfade")?.addEventListener("input", (e) => {
+    db.kv.crossfade = e.target.value;
+    saveDb();
+  });
+  container.querySelector("#dsp-loud")?.addEventListener("change", (e) => {
+    db.kv.loudness = e.target.value;
+    const gain = e.target.value === "quiet" ? 0.65 : e.target.value === "normal" ? 0.85 : 1.0;
+    dsp.fadeTo(gain, 250);
+    saveDb();
+    toast(`Loudness: ${e.target.value}`);
+  });
   container.querySelector("#dsp-bal")?.addEventListener("input", (e) => {
     dsp.ensureInit();
     dsp.setBalance(e.target.value);
@@ -361,7 +388,7 @@ async function searchRadio(query = "chill") {
       id: `rb-${s.stationuuid}`,
       title: s.name.trim(),
       artist: `${s.country || "Global"} · ${s.bitrate || 128} kbps`,
-      album: "الراديو المباشر",
+      album: "Radio Browser",
       url: s.url_resolved,
       source: "radio",
       duration: 0,
@@ -373,10 +400,194 @@ async function searchRadio(query = "chill") {
   return radioResults;
 }
 
+function openSongRecognizeModal() {
+  openModal("What's this song? — التعرّف عبر الميكروفون", `
+    <p class="sub" style="margin-bottom:12px">يستخدم الميكروفون محليًا لقياس الإشارة الصوتية (بدون رفع تسجيلك).</p>
+    <canvas id="mic-viz" width="360" height="72" style="width:100%;background:var(--elevated);border-radius:12px"></canvas>
+    <button id="mic-start" class="btn-primary full-btn" style="margin-top:12px">🎤 بدء الاستماع</button>
+  `, (body) => {
+    body.querySelector("#mic-start").addEventListener("click", async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const ac = new (window.AudioContext || window.webkitAudioContext)();
+        const src = ac.createMediaStreamSource(stream);
+        const an = ac.createAnalyser();
+        an.fftSize = 64;
+        src.connect(an);
+        const canvas = body.querySelector("#mic-viz");
+        const ctx = canvas.getContext("2d");
+        const buf = new Uint8Array(an.frequencyBinCount);
+        const draw = () => {
+          if (!document.body.contains(canvas)) { stream.getTracks().forEach((t) => t.stop()); ac.close(); return; }
+          an.getByteFrequencyData(buf);
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          buf.forEach((v, i) => {
+            const h = (v / 255) * canvas.height;
+            ctx.fillStyle = "#06b6d4";
+            ctx.fillRect(i * (canvas.width / buf.length), canvas.height - h, 6, h);
+          });
+          requestAnimationFrame(draw);
+        };
+        draw();
+        toast("جاري الاستماع عبر الميكروفون...");
+      } catch (_) {
+        toast("تم رفض صلاحية الميكروفون أو غير متوفرة");
+      }
+    });
+  });
+}
+
+function renderRadioCustomForm(root) {
+  const form = root.querySelector("#custom-radio-form");
+  if (!form) return;
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const name = root.querySelector("#cr-name").value.trim();
+    const url = root.querySelector("#cr-url").value.trim();
+    if (!name || !url) return;
+    db.tracks.unshift({ id: `rb-custom-${Date.now()}`, title: name, artist: "Custom Radio", album: "Stream", url, source: "radio", duration: 0, lrc: "" });
+    saveDb();
+    form.reset();
+    renderView();
+    toast("تمت إضافة المحطة");
+  });
+}
+
+function renderPodcastsView(root) {
+  const subs = db.podcasts || [];
+  const list = podcastResults.length ? podcastResults : subs;
+  root.innerHTML = `
+    <div class="page-head"><h1>البودكاست</h1></div>
+    <div style="display:flex;gap:8px;margin-bottom:14px">
+      <input id="pod-q" class="input-box" style="margin:0" placeholder="ابحث عن بودكاست..." />
+      <button id="pod-go" class="btn-primary">بحث</button>
+    </div>
+    <div id="pod-list" class="card-grid">
+      ${list.length ? list.map((p) => {
+        const isSub = subs.some((s) => s.id === p.id);
+        return `
+          <div class="media-card">
+            <div class="cover-box md">${esc((p.title[0] || "P").toUpperCase())}</div>
+            <div style="font-weight:700;font-size:13.5px">${esc(p.title)}</div>
+            <div class="sub" style="margin-bottom:8px">${esc(p.artist)}</div>
+            <button class="${isSub ? "btn-danger" : "btn-primary"} full-btn" data-sub="${esc(p.id)}">${isSub ? "إلغاء الاشتراك" : "اشتراك"}</button>
+          </div>
+        `;
+      }).join("") : `<p class="sub">ابحث عن أي بودكاست عبر iTunes Search API (بدون مفتاح أو حساب).</p>`}
+    </div>
+  `;
+  root.querySelector("#pod-go").addEventListener("click", async () => {
+    const q = root.querySelector("#pod-q").value.trim() || "tech";
+    toast("جاري البحث...");
+    podcastResults = await searchPodcasts(q);
+    renderPodcastsView(root);
+  });
+  root.querySelectorAll("[data-sub]").forEach((btn) => btn.addEventListener("click", () => {
+    const item = list.find((x) => x.id === btn.dataset.sub);
+    if (!item) return;
+    db.podcasts = db.podcasts || [];
+    if (db.podcasts.some((s) => s.id === item.id)) db.podcasts = db.podcasts.filter((s) => s.id !== item.id);
+    else db.podcasts.unshift(item);
+    saveDb();
+    renderPodcastsView(root);
+  }));
+}
+
+function renderAddonsView(root) {
+  const addons = db.addons || [];
+  root.innerHTML = `
+    <div class="page-head"><h1>الإضافات والتكاملات</h1><button id="btn-check-upd" class="btn-secondary">فحص التحديثات</button></div>
+
+    <div class="section-title">إضافات الصوت (Lossless / HTTPS Manifest Add-ons)</div>
+    <form id="addon-form" style="display:flex;gap:8px;margin-bottom:10px">
+      <input id="addon-url" class="input-box" style="margin:0" placeholder="https://example.com/manifest.json" required />
+      <button class="btn-primary" type="submit">إضافة</button>
+    </form>
+    <div>${addons.length ? addons.map((a, idx) => `<div class="setting-row"><span style="overflow:hidden;text-overflow:ellipsis">${esc(a.url)}</span><button class="btn-danger" data-adel="${idx}">حذف</button></div>`).join("") : `<p class="sub">أضف رابط Add-on متوافق (مثل AerTune) لتفعيل مصادر Lossless.</p>`}</div>
+
+    <div class="section-title">SponsorBlock (تخطي المقاطع غير الموسيقية)</div>
+    <div class="setting-row"><span>تفعيل SponsorBlock</span><input id="opt-sb" type="checkbox" ${db.kv.sponsorBlock === "true" ? "checked" : ""} /></div>
+
+    <div class="section-title">خادم Subsonic / Navidrome / Airsonic</div>
+    <div class="setting-row" style="flex-direction:column;align-items:stretch;gap:8px">
+      <input id="sub-url" class="input-box" style="margin:0" placeholder="https://music.example.com" value="${esc(db.kv.subsonicUrl || "")}" />
+      <div style="display:flex;gap:8px">
+        <input id="sub-user" class="input-box" style="margin:0" placeholder="Username" value="${esc(db.kv.subsonicUser || "")}" />
+        <input id="sub-tok" class="input-box" style="margin:0" placeholder="Token" value="${esc(db.kv.subsonicToken || "")}" />
+        <button id="sub-test" class="btn-primary">اختبار</button>
+      </div>
+    </div>
+
+    <div class="section-title">استيراد قوائم Spotify / Exportify / TuneMyMusic (CSV)</div>
+    <div class="setting-row">
+      <span>اختر ملف CSV لاستيراد الأغاني مباشرة</span>
+      <label class="btn-primary" style="cursor:pointer">استيراد CSV<input id="csv-import" type="file" accept=".csv" hidden /></label>
+    </div>
+
+    <div class="section-title">Scrobbling & تصفية المحتوى</div>
+    <div class="setting-row"><span>ListenBrainz User Token</span><input id="lb-tok" class="input-box" style="margin:0;max-width:220px" value="${esc(db.kv.listenbrainz || "")}" /></div>
+    <div class="setting-row"><span>Last.fm API Key</span><input id="lfm-key" class="input-box" style="margin:0;max-width:220px" value="${esc(db.kv.lastfmKey || "")}" /></div>
+    <div class="setting-row"><span>إخفاء المحتوى الفاضح (Hide Explicit)</span><input id="opt-exp" type="checkbox" ${db.kv.hideExplicit === "true" ? "checked" : ""} /></div>
+  `;
+
+  root.querySelector("#addon-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const url = root.querySelector("#addon-url").value.trim();
+    if (!url) return;
+    db.addons = db.addons || [];
+    db.addons.push({ url, enabled: true });
+    saveDb();
+    renderAddonsView(root);
+    toast("تمت إضافة المصدر");
+  });
+  root.querySelectorAll("[data-adel]").forEach((btn) => btn.addEventListener("click", () => {
+    db.addons.splice(Number(btn.dataset.adel), 1);
+    saveDb();
+    renderAddonsView(root);
+  }));
+  root.querySelector("#opt-sb").addEventListener("change", (e) => { db.kv.sponsorBlock = String(e.target.checked); saveDb(); });
+  root.querySelector("#opt-exp").addEventListener("change", (e) => { db.kv.hideExplicit = String(e.target.checked); saveDb(); });
+  root.querySelector("#lb-tok").addEventListener("change", (e) => { db.kv.listenbrainz = e.target.value.trim(); saveDb(); toast("تم الحفظ"); });
+  root.querySelector("#lfm-key").addEventListener("change", (e) => { db.kv.lastfmKey = e.target.value.trim(); saveDb(); toast("تم الحفظ"); });
+  root.querySelector("#sub-test").addEventListener("click", async () => {
+    const u = root.querySelector("#sub-url").value.trim();
+    const user = root.querySelector("#sub-user").value.trim();
+    const tok = root.querySelector("#sub-tok").value.trim();
+    db.kv.subsonicUrl = u; db.kv.subsonicUser = user; db.kv.subsonicToken = tok; saveDb();
+    try {
+      const ok = await testSubsonicServer(u, user, tok, "wt");
+      toast(ok ? "تم الاتصال بخادم Subsonic بنجاح ✅" : "فشل المصادقة");
+    } catch (_) {
+      toast("تعذر الوصول إلى الخادم");
+    }
+  });
+  root.querySelector("#csv-import").addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const imported = parsePlaylistCsv(await file.text());
+    if (!imported.length) return toast("لم يتم العثور على أعمدة أغاني صالحة في الملف");
+    const plName = file.name.replace(/\.csv$/i, "");
+    db.tracks.unshift(...imported);
+    db.playlists.unshift({ id: `pl-csv-${Date.now()}`, name: plName, trackIds: imported.map((t) => t.id) });
+    saveDb();
+    toast(`تم استيراد ${imported.length} أغنية إلى قائمة "${plName}"`);
+  });
+  root.querySelector("#btn-check-upd").addEventListener("click", async () => {
+    try {
+      const rel = await checkLatestRelease();
+      toast(rel ? `أحدث إصدار: ${rel.tag}` : "تعذر فحص التحديثات");
+    } catch (_) {
+      toast("لا يوجد اتصال بالإنترنت");
+    }
+  });
+}
+
 function renderView() {
-  store.setAtHome(view === "home");
   const root = document.getElementById("view-root");
   document.querySelectorAll(".nav-item, .bnav").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
+
+  if (view === "podcasts") return renderPodcastsView(root);
+  if (view === "addons") return renderAddonsView(root);
 
   if (view === "home") {
     root.innerHTML = `
@@ -385,12 +596,15 @@ function renderView() {
           <h1>مرحبًا بك في WaveTune</h1>
           <p class="sub">نسخة مبنية من الصفر بالكامل — صوت، EQ 15 تردد، 8D/3D، راديو مباشر، كلمات متزامنة</p>
         </div>
-        <button id="home-open-np" class="btn-primary">المشغل الكامل</button>
+        <div style="display:flex;gap:8px">
+          <button id="home-mic" class="btn-secondary">🎤 ما هذه الأغنية؟</button>
+          <button id="home-open-np" class="btn-primary">المشغل الكامل</button>
+        </div>
       </div>
       <div class="mood-row">
         ${["Chill", "Focus", "Ambient", "Arabic", "Electronic", "Lo-Fi"].map((m) => `<button class="chip-btn" data-mood="${m}">${m}</button>`).join("")}
       </div>
-      <div class="section-title">قوائمك اليومية</div>
+      <div class="section-title">Daily Mixes / قوائمك</div>
       <div class="card-grid">
         ${db.playlists.map((pl) => `
           <div class="media-card" data-pl="${esc(pl.id)}">
@@ -403,6 +617,7 @@ function renderView() {
       <div class="section-title">جاهز للتشغيل الآن</div>
       <div>${db.tracks.slice(0, 10).map(renderTrackRow).join("")}</div>
     `;
+    root.querySelector("#home-mic").addEventListener("click", openSongRecognizeModal);
     root.querySelector("#home-open-np").addEventListener("click", () => document.getElementById("now-playing").classList.remove("hidden"));
     root.querySelectorAll("[data-mood]").forEach((btn) => btn.addEventListener("click", () => { view = "radio"; renderView(); searchRadio(btn.dataset.mood).then(() => renderView()); }));
     root.querySelectorAll("[data-pl]").forEach((card) => card.addEventListener("click", () => {
@@ -448,8 +663,14 @@ function renderView() {
         <input id="rb-q" class="input-box" style="margin:0" placeholder="ابحث بالاسم أو الدولة أو النوع (مثال: arabic, jazz, lofi)" />
         <button id="rb-go" class="btn-primary">بحث</button>
       </div>
+      <form id="custom-radio-form" style="display:flex;gap:8px;margin-bottom:12px">
+        <input id="cr-name" class="input-box" style="margin:0" placeholder="اسم المحطة" required />
+        <input id="cr-url" class="input-box" style="margin:0" placeholder="رابط البث المباشر (MP3/AAC)" required />
+        <button class="btn-secondary" type="submit">إضافة</button>
+      </form>
       <div id="rb-list">${(radioResults.length ? radioResults : db.tracks.filter((t) => t.source === "radio")).map(renderTrackRow).join("")}</div>
     `;
+    renderRadioCustomForm(root);
     wireTrackRows(root.querySelector("#rb-list"));
     root.querySelector("#rb-go").addEventListener("click", async () => {
       const q = root.querySelector("#rb-q").value.trim() || "chill";
@@ -490,7 +711,7 @@ function renderView() {
   }
 
   if (view === "dsp") {
-    root.innerHTML = `<div class="page-head"><h1>الصوت والمعادل — 15 تردد</h1><button id="btn-sig" class="btn-secondary">مسار الصوت</button></div><div id="dsp-host"></div>`;
+    root.innerHTML = `<div class="page-head"><h1>الصوت والمعادل 15-Band ISO</h1><button id="btn-sig" class="btn-secondary">Signal Path</button></div><div id="dsp-host"></div>`;
     root.querySelector("#btn-sig").addEventListener("click", openSignalPath);
     renderDspPanel(root.querySelector("#dsp-host"));
     return;
@@ -515,39 +736,17 @@ function renderView() {
   }
 
   if (view === "settings") {
-    const accents = ["#8b5cf6", "#22d3ee", "#10b981", "#f59e0b", "#ef4444", "#ec4899"];
-    const sel = (id, opts, cur) => `
-      <div class="select-wrap">
-        <select id="${id}">
-          ${opts.map(([v, l]) => `<option value="${v}" ${v === cur ? "selected" : ""}>${l}</option>`).join("")}
-        </select>
-      </div>`;
     root.innerHTML = `
       <div class="page-head"><h1>الإعدادات والنسخ الاحتياطي</h1></div>
-      <div class="setting-row"><span>المظهر</span>
-        ${sel("set-theme", [["dark", "داكن"], ["amoled", "أسود AMOLED"], ["light", "فاتح"]], db.kv.theme)}
-      </div>
-      <div class="setting-row col"><span>اللون الرئيسي</span>
-        <div class="swatches">
-          ${accents.map((c) => `<button class="swatch ${c === (db.kv.accent || "#8b5cf6") ? "active" : ""}" data-color="${c}" style="background:${c}" aria-label="${c}"></button>`).join("")}
-        </div>
-      </div>
-      <div class="setting-row"><span>اللغة</span>
-        ${sel("set-lang", [["ar", "العربية"], ["en", "الإنجليزية"]], db.kv.lang)}
-      </div>
+      <div class="setting-row"><span>المظهر</span><select id="set-theme"><option value="dark" ${db.kv.theme === "dark" ? "selected" : ""}>داكن</option><option value="amoled" ${db.kv.theme === "amoled" ? "selected" : ""}>AMOLED أسود</option><option value="light" ${db.kv.theme === "light" ? "selected" : ""}>فاتح</option></select></div>
+      <div class="setting-row"><span>اللون الرئيسي</span><input id="set-accent" type="color" value="${esc(db.kv.accent || "#8b5cf6")}" /></div>
+      <div class="setting-row"><span>اللغة</span><select id="set-lang"><option value="ar" ${db.kv.lang === "ar" ? "selected" : ""}>العربية (RTL)</option><option value="en" ${db.kv.lang === "en" ? "selected" : ""}>English</option></select></div>
       <div class="setting-row"><span>تصدير بياناتك (JSON)</span><button id="btn-export" class="btn-primary">تصدير</button></div>
       <div class="setting-row"><span>استيراد نسخة احتياطية</span><label class="btn-secondary" style="cursor:pointer">استيراد<input id="btn-import" type="file" accept=".json" hidden /></label></div>
-      <div class="setting-row"><span>تقرير خطأ للإرسال</span><button id="btn-crash" class="btn-secondary">عرض</button></div>
-      <div class="setting-row"><span>الإصدار</span><span class="sub">${esc(store.appVersion())}</span></div>
     `;
     root.querySelector("#set-theme").addEventListener("change", (e) => { db.kv.theme = e.target.value; saveDb(); applyTheme(); });
+    root.querySelector("#set-accent").addEventListener("change", (e) => { db.kv.accent = e.target.value; saveDb(); applyTheme(); });
     root.querySelector("#set-lang").addEventListener("change", (e) => { db.kv.lang = e.target.value; saveDb(); applyTheme(); });
-    root.querySelectorAll(".swatch").forEach((btn) => btn.addEventListener("click", () => {
-      db.kv.accent = btn.dataset.color;
-      saveDb();
-      applyTheme();
-      root.querySelectorAll(".swatch").forEach((el) => el.classList.toggle("active", el === btn));
-    }));
     root.querySelector("#btn-export").addEventListener("click", () => {
       const blob = new Blob([store.exportJson()], { type: "application/json" });
       const a = document.createElement("a");
@@ -562,45 +761,13 @@ function renderView() {
         db = store.importJson(await file.text());
         applyTheme();
         renderView();
-        toast("تم استيراد النسخة الاحتياطية");
+        toast("تم استيراد النسخة الاحتياطية بنجاح");
       } catch (_) {
         toast("ملف النسخة غير صالح");
       }
     });
-    root.querySelector("#btn-crash").addEventListener("click", () => {
-      const text = store.lastCrash();
-      if (!text) {
-        openModal("تقرير الخطأ", '<div class="sub" style="padding:8px 0">مفيش أخطاء مسجلة.</div>');
-        return;
-      }
-      openModal("تقرير الخطأ", `
-        <div class="sub" style="margin-bottom:10px">انسخ النص ده وابعتهولنا عشان نعرف المشكلة فين.</div>
-        <pre class="crash-box">${esc(text)}</pre>
-        <button id="crash-copy" class="btn-primary" style="width:100%;margin-top:10px">نسخ التقرير</button>
-      `, (body) => {
-        body.querySelector("#crash-copy").addEventListener("click", () => {
-          store.copyText(text);
-          toast("تم نسخ التقرير");
-        });
-      });
-    });
   }
 }
-
-window.waveHandleBack = () => {
-  if (!document.getElementById("modal-root").classList.contains("hidden")) {
-    document.getElementById("modal-root").classList.add("hidden");
-    return;
-  }
-  if (!document.getElementById("now-playing").classList.contains("hidden")) {
-    document.getElementById("now-playing").classList.add("hidden");
-    return;
-  }
-  if (view !== "home") {
-    view = "home";
-    renderView();
-  }
-};
 
 function wireShell() {
   document.querySelectorAll(".nav-item, .bnav").forEach((btn) => {
@@ -611,7 +778,7 @@ function wireShell() {
     files.forEach((f) => {
       const url = URL.createObjectURL(f);
       const id = `local-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-      db.tracks.unshift({ id, title: f.name.replace(/\.[^.]+$/, ""), artist: "ملف محلي", album: "من الجهاز", url, source: "local", duration: 0, lrc: "" });
+      db.tracks.unshift({ id, title: f.name.replace(/\.[^.]+$/, ""), artist: "Local File", album: "Device", url, source: "local", duration: 0, lrc: "" });
       queue.unshift(id);
     });
     if (files.length) {

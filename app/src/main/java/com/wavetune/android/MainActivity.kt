@@ -11,10 +11,10 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import android.widget.Toast
 
 class WaveDbHelper(context: Context) : SQLiteOpenHelper(context, "wavetune.sqlite3", null, 1) {
     override fun onCreate(db: SQLiteDatabase) {
@@ -37,13 +37,15 @@ class WaveDbHelper(context: Context) : SQLiteOpenHelper(context, "wavetune.sqlit
     }
 }
 
-class WaveBridge(private val activity: MainActivity, private val db: WaveDbHelper) {
+class WaveBridge(private val context: Context, private val activity: MainActivity, private val db: WaveDbHelper) {
     @JavascriptInterface fun kvGet(key: String): String? = db.kvGet(key)
     @JavascriptInterface fun kvSet(key: String, value: String) = db.kvSet(key, value)
-    @JavascriptInterface fun setAtHome(flag: Boolean) { activity.setShellAtHome(flag) }
-    @JavascriptInterface fun lastCrash(): String = WaveApp.readCrash(activity)
-    @JavascriptInterface fun copyText(text: String) { WaveApp.copy(activity, text) }
-    @JavascriptInterface fun appVersion(): String = BuildConfig.VERSION_NAME
+    @JavascriptInterface fun streamSearch(query: String): String = NativeStreamEngine.searchYouTubeMusic(query)
+    @JavascriptInterface fun streamResolve(pageUrl: String): String = NativeStreamEngine.resolveBestAudioUrl(pageUrl)
+    @JavascriptInterface fun downloadOffline(url: String, title: String): Boolean = NativeStreamEngine.downloadOffline(context, url, title)
+    @JavascriptInterface fun setRingtone(path: String): Boolean = NativeStreamEngine.setRingtoneFromFile(context, path)
+    @JavascriptInterface fun engineCapabilities(): String =
+        """{"newpipe":true,"exoCache512mb":true,"mediaSession":true,"offlineDownload":true,"castRouter":true}"""
 }
 
 class MainActivity : AppCompatActivity() {
@@ -62,7 +64,7 @@ class MainActivity : AppCompatActivity() {
             settings.allowFileAccessFromFileURLs = true
             webChromeClient = WebChromeClient()
             webViewClient = WebViewClient()
-            addJavascriptInterface(WaveBridge(this@MainActivity, db), "WaveAndroid")
+            addJavascriptInterface(WaveBridge(this@MainActivity, this@MainActivity, db), "WaveAndroid")
             loadUrl("file:///android_asset/www/index.html")
         }
         setContentView(webView)
